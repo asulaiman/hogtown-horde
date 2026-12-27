@@ -1045,13 +1045,14 @@ const railMat = new T.MeshStandardMaterial({color:C(0x9fc4c8), transparent:true,
 const newKit = h => ({box:[], cyl:[], gd:[], l0:[], l1:[], neon:[], rail:[], single:[], h});
 function groundFront(B) { // how far the street-level part of a kit reaches out towards the kerb (most negative local x below 1.2 m)
   let f = 0; for (const q of B.box.concat(B.cyl)) if (q[1] - q[4] / 2 < 1.2) f = Math.min(f, q[0] - q[3] / 2);
-  for (const q of B.single) { if (q.animal) continue; if (!q.geo.boundingBox) q.geo.computeBoundingBox(); const bb = q.geo.boundingBox, sx = q.s ? q.s[0] : 1, sy = q.s ? q.s[1] : 1; if (q.p[1] + bb.min.y * sy < 1.2) f = Math.min(f, q.p[0] + bb.min.x * sx); }
+  for (const q of B.single) { if (q.animal || q.obj) continue; if (!q.geo.boundingBox) q.geo.computeBoundingBox(); const bb = q.geo.boundingBox, sx = q.s ? q.s[0] : 1, sy = q.s ? q.s[1] : 1; if (q.p[1] + bb.min.y * sy < 1.2) f = Math.min(f, q.p[0] + bb.min.x * sx); }
   return f; }
 const finish = B => ({gfront:groundFront(B), front:B.front || 0, singles:B.single, h:B.h, signs:B.signs || [], shop:!!B.shop, glow:B.glow || 0, photos:B.photos || [], inst:[bake(B.neon, BOX, neonMat, false, 3.4), bake(B.box, BOX, trimRound), bake(B.rail, BOX, railMat), bake(B.cyl, CYL, trimMat), bake(B.gd, PLANE, winMat, true), bake(B.l0, PLANE, litMats[0], true), bake(B.l1, PLANE, litMats[1], true)].filter(Boolean)});
 let ZOO = null; // zoo animals by kind, once models/zoo.json has loaded
 function instKit(k) {
   const g = new T.Group();
   for (const q of k.singles) { if (q.animal) { if (ZOO) { const m = ZOO[q.animal].clone(); m.position.fromArray(q.p); m.rotation.y = q.ry; g.add(m); (g.userData.animals = g.userData.animals || []).push(m); } continue; }
+    if (q.obj) { const m = q.obj.clone(); m.position.fromArray(q.p); if (q.s) m.scale.fromArray(q.s); g.add(m); continue; }
     const m = new T.Mesh(q.geo, q.mat || storeMat(q.st, false)); if (q.ry) m.rotation.y = q.ry; m.position.fromArray(q.p); if (q.s) m.scale.fromArray(q.s); g.add(m); }
   for (const b of k.inst) { const m = new T.InstancedMesh(b.geo, b.mat, 0); m.count = b.n; m.instanceMatrix = b.m; if (b.c) m.instanceColor = b.c; m.frustumCulled = false; g.add(m); }
   return g;
@@ -1430,6 +1431,23 @@ if (T.GLTFLoader && window.MeshoptDecoder && !/[?&]classic\b/.test(location.sear
     g.traverse(q => { if (!q.isMesh) return; q.castShadow = true; q.receiveShadow = true; const m = q.material; m.envMapIntensity = 0.5; if (m.map) { m.emissiveMap = m.map; if (k === 'tiger') m.emissive.setRGB(0.24, 0.1, 0.03); else m.emissive.setScalar(k === 'polar' ? 0.12 : 0.3); } }); }
   ZOO = z; for (const b of buildings) if (DISTRICTS[dIndex(mapAt() - b.g.position.z)].name === 'Toronto Zoo') skin(b);
 }, undefined, e => console.warn('zoo animals failed, the pens stay empty', e));
+// houses and shopfronts from Sketchfab, stripped of hidden faces, reduced and baked in Blender (tools/buildings); until they load, or if they fail, the built-in kits fill every slot
+if (T.GLTFLoader && window.MeshoptDecoder && !/[?&]classic\b/.test(location.search)) new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('models/buildings.json', gl => {
+  const M = {}; for (const k of ['shopA', 'shopB', 'row1', 'row2', 'row3', 'brick', 'porch']) { const o = gl.scene.getObjectByName('Bld_' + k); if (!o) return; const g = new T.Group(); g.add(o); M[k] = g; g.traverse(q => { if (q.isMesh) { q.receiveShadow = true; const m = q.material; m.envMapIntensity = 0.5; const c = {brick:0.42, shopB:0.6, porch:0.8}[k] || 1; m.color.setScalar(c); if (k === 'brick') m.emissiveIntensity = 0.7; } }); }
+  const at = (B, k, x, z, side) => B.single.push({obj:M[k], p:[x, 0, z], s:[1, 1, side < 0 ? -1 : 1]}); // the left side of the street is a mirror image; turn the model back so its lettering reads the right way
+  const queen = (side, flip) => { const B = newKit(8.5), a = flip ? 3.8 : -3.8, b = flip ? -3.2 : 3.2; at(B, 'shopA', 0, a, side); at(B, 'shopB', 0.15, b, side);
+    B.signs = [{x:-0.02, y:3.62, z:a, w:4.4, h:0.55}, {x:0.09, y:3.42, z:b, w:4.4, h:0.55}]; return place(finish(B), side); };
+  const W = {row1:5.9, row2:6.7, row3:6.46}, HT = {row1:6.3, row2:6.35, row3:5.95};
+  const kens = (side, p, q) => { const B = newKit(6.6); let z = -(W[p] + W[q]) / 2; B.signs = [];
+    for (const k of [p, q]) { const c = z + W[k] / 2; z += W[k]; at(B, k, 0, c, side); B.single.push({geo:rwall(BD, HT[k], W[k] - 0.04, 0.05), mat:brickR, p:[0.68 + BD / 2, HT[k] / 2, c]}); if (k !== 'row2') B.signs.push({x:0.16, y:3.72, z:c, w:4.4, h:0.55}); }
+    return place(finish(B), side); };
+  const home = (side, k, seed) => { const B = newKit(8), SB = 3.4, w = k === 'brick' ? 3.95 : 4.5, z = 6.7 - w; slab(B, grassM, 0, 20, 0.06); at(B, k, SB, z, side); // lawn, path, hedge, a drive on the far side and a tree
+    B.box.push([SB / 2, 0.05, z, SB, 0.06, 1.3, 0x5c5b56], [7, 0.05, -4.8, 14, 0.06, 2.9, 0x3a3c42]); B.single.push({geo:hedgeGeo(2.6), mat:hedgeMat, p:[0.55, 0.5, z + 2.2]}, {geo:hedgeGeo(2.6), mat:hedgeMat, p:[0.55, 0.5, z - 2.2]});
+    brush(B, 17, 2.8); treeAt(B, seed, 8, 1.9, -2.6); return place(finish(B), side); };
+  const add = (name, list) => KITS[DISTRICTS.findIndex(d => d.name === name)].push(...list);
+  for (const side of [-1, 1]) { add('The Beaches', [queen(side), queen(side, true), home(side, 'porch', 5)]); add('Scarborough', [home(side, 'brick', 11)]); add('Kensington Market', [kens(side, 'row1', 'row2'), kens(side, 'row3', 'row1')]); }
+  for (const b of buildings) if (['The Beaches', 'Scarborough', 'Kensington Market'].includes(DISTRICTS[dIndex(mapAt() - b.g.position.z)].name)) skin(b);
+}, undefined, e => console.warn('houses and shops failed, keeping the built-in ones', e));
 // the two curved towers and the saucer
 const cityHall = new T.Group(); scene.add(cityHall);
 (() => {
