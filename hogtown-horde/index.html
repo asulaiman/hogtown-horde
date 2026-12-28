@@ -37,6 +37,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .dist,.enter{text-shadow:0 0 3px #0a111c,0 1px 6px #0a111c,0 0 14px #0a111ccc}
 .dist b{font-size:clamp(30px,6vw,46px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-transform:none}
 .dist span{font-size:14px;font-weight:600;color:var(--bone);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.combo{display:flex;align-items:center;gap:7px;margin-top:3px;opacity:0;transition:opacity .2s;--c:var(--bone);color:var(--c)}.combo.on{opacity:1}
+.dist .combo b{font-size:calc(20px + var(--m,1)*2.5px);line-height:1.1;transform-origin:0 60%;min-width:1.3em}
+.combo i{display:block;width:74px;height:4px;background:#0a111c99}.combo i u{display:block;height:100%;background:var(--c);transform-origin:0 50%}
+.dist .pop{font:700 15px var(--display);letter-spacing:.04em;opacity:0;transform-origin:0 50%;white-space:nowrap;color:var(--bone)}
 .where{top:10px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
 .enter{font-size:14px;font-weight:600;letter-spacing:.1em;color:var(--sodium);white-space:nowrap;transition:opacity .4s}
 .hint{left:50%;top:38%;transform:translateX(-50%);font-size:clamp(22px,5vw,34px);font-weight:800;letter-spacing:.06em;
@@ -54,7 +58,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .pucks p s.on{background:var(--bone)}
 .pucks.got{outline:2px solid var(--sodium);color:var(--sodium)}.pucks.got p s.on{background:var(--sodium)}
 .top{position:absolute;top:8px;right:8px;display:flex;gap:6px}
-@media (max-width:560px){.where{top:46px}.dist{top:40px}}
+@media (max-width:560px){.where{top:46px}.dist{top:40px}.combo{margin-top:28px}}
 
 .hud,.top{z-index:2}
 .top button{
@@ -135,7 +139,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
   <div class="stage" id="stage">
     <canvas id="c" aria-label="Hogtown Horde game screen"></canvas>
     <div class="hud" id="hud" hidden>
-      <div class="dist"><b id="hDist">0 m</b><span id="hScore">Score 0</span></div>
+      <div class="dist"><b id="hDist">0 m</b><span id="hScore">Score 0</span><div class="combo" id="hCombo" aria-hidden="true"><b id="hMult">×2</b><i><u id="hFuse"></u></i></div><em class="pop" id="hPop" aria-hidden="true"></em></div>
       <div class="where">
         <div class="blade mini"><small id="hDistrict">Union Station</small><strong id="hStreet">Front St W</strong></div>
         <div class="enter" id="hEnter"></div>
@@ -245,9 +249,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- state ---------- */
 const S = {mode:'title', t:0, dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, kills:0, tokens:0,
-           shake:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, muted:false};
-const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0};
-let ents = [], shots = [], parts = [];
+           bonus:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, muted:false};
+const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0, vx:0, mo:0};
+let ents = [], shots = [];
 try { S.best = +localStorage.getItem('hogtown-best') || 0; } catch (e) {}
 const STARTS = {union:{from:0, at:'Union Station'}, yonge:{from:3000, at:'Yorkville'}, east:{from:6000, at:'the Toronto Zoo'}};
 let START = 'union'; try { const k = localStorage.getItem('hogtown-start'); if (Object.prototype.hasOwnProperty.call(STARTS, k)) START = k; } catch (e) {}
@@ -270,7 +274,7 @@ function initAudio() { // called from every tap, click and key press: phones onl
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; return; }
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.15;
     out = ac.createGain(); out.gain.value = S.muted ? 0 : 2.6; out.connect(lim).connect(ac.destination);
-    sfxBus = ac.createGain(); ambBus = ac.createGain(); sfxBus.gain.value = ambBus.gain.value = 1 / 2.6; sfxBus.connect(out); ambBus.connect(out); loadSounds(); // recordings are full scale: their buses undo the synth's make-up gain
+    sfxBus = ac.createGain(); ambBus = ac.createGain(); sfxBus.gain.value = ambBus.gain.value = 1 / 2.6; sfxBus.connect(out); ambBus.connect(out); musBus = ac.createGain(); musLp = ac.createBiquadFilter(); musLp.type = 'lowpass'; musLp.frequency.value = 18000; musBus.connect(musLp).connect(ambBus); loadSounds(); // recordings are full scale: their buses undo the synth's make-up gain
   }
   if (ac.state !== 'running') { ac.resume().catch(() => {}); // 'suspended' or iOS's 'interrupted' (a call, a notification, another app)
     const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); } // older iOS unlocks only on a sound started in the gesture
@@ -279,7 +283,7 @@ for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, in
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
 
 /* ---------- recorded sound: Freesound CC0 field recordings and foley, cut and encoded by tools/audio/build.py (credits in img/CREDITS.md) ---------- */
-let sfxBus = null, ambBus = null;
+let sfxBus = null, ambBus = null, musLp = null, musBus = null;
 const SND = {buf:{}, map:null, last:{}, loading:false, amb:null, horde:null, groans:0, n:{}};
 function loadSounds() {
   if (SND.loading || !ac || /[?&]nosound\b/.test(location.search)) return; SND.loading = true;
@@ -302,15 +306,35 @@ function sfx(name, o = {}) { // a random take (never the same twice running), pi
 }
 function loopSrc(k) {
   const m = SND.map[k], src = ac.createBufferSource(), g = ac.createGain(); src.buffer = SND.buf[k]; src.loop = true; src.loopStart = m.loop[0]; src.loopEnd = m.loop[1];
-  g.gain.value = 0; src.connect(g).connect(ambBus); src.start(0, m.loop[0] + Math.random() * (m.loop[1] - m.loop[0])); return g;
+  const mus = k === 'drone' || k === 'drums', beat = (m.loop[1] - m.loop[0]) / 64, at = ac.currentTime + 0.06;
+  g.gain.value = 0; src.connect(g).connect(mus ? musBus : ambBus); src.start(at, m.loop[0] + (k === 'drums' ? Math.floor(Math.random() * 4) * 16 * beat : Math.random() * (m.loop[1] - m.loop[0]))); // the drums start on a bar, so the layers below lock to them
+  if (k === 'drums') musicLayers(beat, at); return g;
 }
+function musicLayers(beat, at) { // two extra stems in the drone's F minor, written straight into buffers at the drums' own tempo: a bass pulse that comes in with speed, hi-hats that come in with the combo
+  const sr = ac.sampleRate, N = Math.round(16 * beat * sr), roots = [87.31, 87.31, 103.83, 77.78], mk = fill => { const b = ac.createBuffer(1, N, sr); fill(b.getChannelData(0)); const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g).connect(musBus); src.start(at); return g; };
+  SND.beat = beat; SND.beat0 = at;
+  SND.pulse = mk(d => { for (let k = 0; k < 32; k++) { const f = roots[k >> 3] * (k % 8 === 6 ? 1.5 : 1), vel = (k % 4 === 0 ? 1 : k % 2 ? 0.55 : 0.75) * rnd(0.92, 1.05), o = Math.round(k * beat / 2 * sr), len = Math.floor(beat / 2 * sr * 0.95);
+    for (let i = 0; i < len && o + i < N; i++) { const t = i / sr, w = 6.2832 * f * t; let v = 0; for (let h = 1; h < 8; h++) v += Math.sin(w * h) / h * Math.exp(-t * h * 5); d[o + i] += v * vel * 0.42 * Math.min(1, t * 250) * Math.min(1, (len - i) / 400) * Math.exp(-t * 3); } } });
+  SND.hats = mk(d => { for (let k = 0; k < 64; k++) { const vel = (k % 4 === 2 ? 1 : k % 2 ? 0.32 : 0.5) * rnd(0.75, 1.1), dec = k % 16 === 14 ? 16 : 55, o = Math.round(k * beat / 4 * sr + rnd(0, 0.004) * sr); let a = 0, b = 0; for (let i = 0; i < beat / 4 * sr * 0.98 && o + i < N; i++) { const x = Math.random() * 2 - 1, h = x - 2 * a + b; b = a; a = x; d[o + i] += h * 0.12 * vel * Math.exp(-i / sr * dec); } } });
+}
+function onBeat() { return SND.beat ? SND.beat0 + Math.ceil((ac.currentTime - SND.beat0) / SND.beat) * SND.beat : ac.currentTime; }
+function muffle(j) { // a blow leaves your ears ringing: the music goes dull, then clears; harder hits last longer
+  if (!ac || !musLp) return; const n = ac.currentTime, f = musLp.frequency; f.cancelScheduledValues(n); f.setValueAtTime(lerp(2600, 420, clamp(j, 0, 1)), n); f.exponentialRampToValueAtTime(18000, n + 0.35 + 1.1 * j); }
+function windSound(n, v) { // air past your ears, with the square of real speed
+  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.7), ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  if (!SND.wind) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 0.7; g.gain.value = 0; s.connect(f).connect(g).connect(ambBus); s.start(); SND.wind = g; SND.windF = f; }
+  const k = v * v / 400; SND.wind.gain.setTargetAtTime(S.mode === 'play' ? 0.1 * k * (P.ground ? 1 : 1.5) : 0, n, 0.12); SND.windF.frequency.setTargetAtTime(300 + 700 * k + 60 * Math.sin(n * 1.3), n, 0.15); }
 function startLoops() { for (const k of ['amb', 'horde', 'drone', 'drums']) if (SND.map && SND.buf[k] && !SND[k]) SND[k] = loopSrc(k); }
 function audioTick() { // rain and city under everything; the horde's groaning swells as your lead shrinks
   if (!ac || !SND.amb) return; const n = ac.currentTime, m = S.mode;
   SND.amb.gain.setTargetAtTime(m === 'paused' ? 0 : m === 'play' || m === 'dying' ? 0.3 : 0.25, n, 0.4);      // levels from measured loudness: rain about -26 LUFS, a little under the music in play
   const near = clamp(1 - S.gap / 70, 0, 1);   // music: a dark drone under the run and chase drums that drive harder as the horde closes, cut when you are caught. Both are bass-heavy, so they sit well above the rain to carry on phone speakers
   if (SND.drone) SND.drone.gain.setTargetAtTime(m === 'play' ? 1.0 + 0.3 * near : m === 'title' || m === 'over' ? 0.7 : 0, n, m === 'dying' ? 0.08 : 0.8);
-  if (SND.drums) SND.drums.gain.setTargetAtTime(m === 'play' ? 0.55 + 0.75 * Math.pow(near, 1.2) : 0, n, m === 'dying' ? 0.05 : 0.6);
+  if (SND.drums) SND.drums.gain.setTargetAtTime(m === 'play' ? 0.55 + 0.75 * Math.max(Math.pow(near, 1.2), 0.45 * FX.heat) : 0, n, m === 'dying' ? 0.05 : 0.6);
+  windSound(n, FX.v); const heat = m === 'play' ? FX.heat : 0;
+  if (SND.pulse) SND.pulse.gain.setTargetAtTime(0.75 * clamp((heat - 0.08) / 0.5, 0, 1), n, m === 'dying' ? 0.05 : 0.7);
+  if (SND.hats) { const h = m === 'play' ? [0, 0, 0.3, 0.5, 0.65][COMBO.mult - 1] : 0; if (h !== SND.hatV) { SND.hatV = h; const at = m === 'play' ? onBeat() : n; SND.hats.gain.cancelScheduledValues(n); SND.hats.gain.setTargetAtTime(h, at, h ? 0.04 : 0.12); } } // the hats change on the beat, not mid-bar
+  if (m === 'play' && S.gap < 28 && S.t - (SND.heartT || 0) > lerp(0.42, 0.85, S.gap / 28)) { SND.heartT = S.t; const v = 0.13 * (1 - S.gap / 34); tone(96, 0.13, 'sine', v, 44); setTimeout(() => tone(82, 0.12, 'sine', v * 0.7, 40), 130); } // your own heartbeat when they are nearly on you
   if (SND.horde) SND.horde.gain.setTargetAtTime(m === 'dying' ? 0.7 : m === 'play' ? 0.03 + 0.5 * Math.pow(clamp(1 - S.gap / 75, 0, 1), 1.4) : 0, n, m === 'dying' ? 0.15 : 0.5);
 }
 function groan(e, k = 1) { // a zombie's moan, placed by where it is; at most three at once
@@ -358,14 +382,17 @@ if (renderer.capabilities.isWebGL2 && renderer.extensions.get('EXT_color_buffer_
     composer.addPass(new T.RenderPass(scene, camera));
     bloom = new T.UnrealBloomPass(new T.Vector2(512, 512), 0.42, 0.2, 1.7); composer.addPass(bloom);
     finalPass = new T.ShaderPass({
-      uniforms:{tDiffuse:{value:null}, uTime:{value:0}, uDanger:{value:0}, uExposure:{value:EXPOSURE}},
+      uniforms:{tDiffuse:{value:null}, uTime:{value:0}, uDanger:{value:0}, uExposure:{value:EXPOSURE}, uBlur:{value:new T.Vector4(0.5, 0.6, 0, 0)}, uMe:{value:new T.Vector3(0.5, 0.3, 0.15)}, uAsp:{value:1.6}, uChroma:{value:0.006}}, defines:{BLUR_N:COARSE ? 5 : 8},
       vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader:`uniform sampler2D tDiffuse; uniform float uTime, uDanger, uExposure; varying vec2 vUv;
+      fragmentShader:`uniform sampler2D tDiffuse; uniform float uTime, uDanger, uExposure, uAsp, uChroma; uniform vec4 uBlur; uniform vec3 uMe; varying vec2 vUv;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main(){
           vec2 d = vUv - 0.5; float r2 = dot(d, d);
-          vec3 c = vec3(texture2D(tDiffuse, vUv + d * r2 * 0.006).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d * r2 * 0.006).b);
+          vec3 c = vec3(texture2D(tDiffuse, vUv + d * r2 * uChroma).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d * r2 * uChroma).b);
+          vec2 asp = vec2(uAsp, 1.0), ray = vUv - uBlur.xy; float me = smoothstep(uMe.z, uMe.z * 2.0, length((vUv - uMe.xy) * asp * vec2(1.0, 0.75)));
+          vec2 st = (ray * uBlur.z * smoothstep(0.12, 0.7, length(ray * asp)) + vec2(uBlur.w, 0.0)) * me;
+          if (dot(st, st) > 1e-6) { float j = hash(vUv * 613.0) - 0.5; vec3 s = c; for (int i = 0; i < BLUR_N; i++) s += min(texture2D(tDiffuse, vUv + st * ((float(i) + 0.5 + j) / float(BLUR_N) - 0.5)).rgb, 6.0); c = s / float(BLUR_N + 1); }
           c = aces(c * uExposure); c = pow(c, vec3(1.0 / 2.2));
           float lum = dot(c, vec3(0.299, 0.587, 0.114));                       // grade: teal in the shadows, warmth in the highlights, lifted blacks
           c = mix(vec3(lum), c, 0.93);
@@ -387,14 +414,14 @@ const reflRT = composer ? new T.WebGLMultisampleRenderTarget(4, 4, {type:T.HalfF
   : new T.WebGLRenderTarget(4, 4, {minFilter:T.LinearFilter, magFilter:T.LinearFilter});
 const reflCam = new T.PerspectiveCamera(), reflMat = new T.Matrix4(), reflClip = [new T.Plane(new T.Vector3(0, 1, 0), -0.02)], reflBias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 let reflEvery = 1, reflN = 0, reflDiv = COARSE ? 3 : 2;
-let pxCap = 2, lampsOn = true;
+let pxCap = 2, lampsOn = true, fovBase = 62;
 function resize() {
   const st = $('stage'), w = st.clientWidth, h = st.clientHeight; if (!w || !h) return;
   renderer.setPixelRatio(Math.min(pxCap, window.devicePixelRatio || 1));
   renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   { const pr = renderer.getPixelRatio(); reflRT.setSize(Math.max(32, Math.round(w * pr / reflDiv)), Math.max(32, Math.round(h * pr / reflDiv))); }
-  camera.aspect = w / h; camera.fov = w / h < 0.8 ? 84 : w / h < 1.25 ? 72 : 62; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.fov = fovBase = w / h < 0.8 ? 84 : w / h < 1.25 ? 72 : 62; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
@@ -828,7 +855,7 @@ let noiseBuf = null;
 function splashSound(k) {
   if (S.muted || !ac) return;
   if (sfx('splash', {vol:0.4 * Math.min(k, 1.25), rate:1.06 - 0.08 * k})) return;               // recorded splash; the synth below is the fallback
-  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.4), ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.7), ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const n = ac.currentTime, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = noiseBuf;
   f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(rnd(1500, 2300), n); f.frequency.exponentialRampToValueAtTime(650, n + 0.2);
   g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.045 * k, n + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.22);
@@ -2052,7 +2079,7 @@ if (T.GLTFLoader && !/[?&]classic\b/.test(location.search)) new T.GLTFLoader().l
     act.ShotU.setEffectiveWeight(0); act.ShotL.enabled = false; act.RunL.setEffectiveWeight(1); act.RunU.setEffectiveWeight(1); act.RunL.time = act.RunU.time = 0; mix.update(0); player.updateMatrixWorld(true);
     const carry = grip(new T.Vector3(-0.35, -0.75, -0.55), new T.Vector3(-1, 0, 0)); act.RunL.setEffectiveWeight(0); act.RunU.setEffectiveWeight(0);
     st.parent.remove(st); hand.add(st); st.position.set(0.06 / hs.x, 0.02 / hs.y, 0); st.rotation.set(0, 0, 0); st.quaternion.copy(carry); st.scale.setScalar(1 / hs.x); RUN = {grip:{st, carry, hit}}; }
-  RUN = Object.assign(RUN || {}, {m, mix, act, w:{}, base:'Run', shot:0, feet:[bones.Bip01_L_Foot, bones.Bip01_R_Foot].filter(Boolean), fs:[{y:9, dy:0}, {y:9, dy:0}], fmin:9});
+  RUN = Object.assign(RUN || {}, {proc:['Bip01_Spine1', 'Bip01_Neck', 'Bip01_Head'].map(n => ({b:bones[n]})), m, mix, act, w:{}, base:'Run', shot:0, feet:[bones.Bip01_L_Foot, bones.Bip01_R_Foot].filter(Boolean), fs:[{y:9, dy:0}, {y:9, dy:0}], fmin:9});
 }, undefined, err => console.warn('runner model failed, using the built-in figure', err));
 function shotClipTime(s) { // slapshot progress (0-1, puck leaves at 0.47) to time in the golf-drive clip: backswing, strike at 1.417 s, follow-through
   if (s < 0.4) return 0.35 + s / 0.4 * 0.65; if (s < 0.47) return 1.0 + (s - 0.4) / 0.07 * 0.417; return 1.417 + Math.min(1, (s - 0.47) / 0.38) * 0.333; }
@@ -2067,15 +2094,15 @@ function driveRunner(dt) {
   for (const n in W) { A[n + 'L'].setEffectiveWeight(W[n] / tot); A[n + 'U'].setEffectiveWeight(W[n] / tot * (1 - R.shot)); }
   A.ShotU.setEffectiveWeight(R.shot);
   if (R.grip) R.grip.st.quaternion.copy(R.grip.carry).slerp(R.grip.hit, R.shot);
-  const rs = 0.85 + clamp((S.speed - 11) / 9, 0, 1) * 0.4; A.RunL.timeScale = A.RunU.timeScale = rs;
-  R.mix.update(dt);
+  const rs = (0.85 + clamp((S.speed - 11) / 9, 0, 1) * 0.4) * lerp(0.7, 1, S.slow) * (1 + (P.mo || 0)); A.RunL.timeScale = A.RunU.timeScale = rs; // the stride follows real speed, so it stumbles and picks up with the runner
+  if (R.rag) return; clean(R.proc); R.mix.update(dt); keep(R.proc); bodyBones();
 }
 const _fp = new T.Vector3();
 function footStrikes(dt) { // a splash when a foot bottoms out: its ankle stops falling, low to the ground (the rig's own footfalls, not a timer)
   const R = RUN; if (R.feet.length < 2 || !(dt > 0)) return;
   for (let i = 0; i < 2; i++) { const b = R.feet[i].getWorldPosition(_fp), f = R.fs[i], y = b.y - P.y, dy = y - f.y; R.fmin = Math.min(R.fmin + 0.12 * dt, y);
     if (dy / dt < -0.25) f.fall = true;                                   // falling: by speed, so a 144 Hz screen's tiny last step before touchdown still counts
-    if (P.ground && P.slide <= 0 && f.fall && dy >= -0.0005 && y < R.fmin + 0.07) { f.fall = false; R.steps = (R.steps || 0) + 1; if (!puddleStep(b.x, b.z, clamp(S.speed / 12, 0.85, 1.3))) sfx('step', {vol:0.85 * clamp(S.speed / 12, 0.85, 1.2), pan:(b.x - P.x) * 1.5}); }
+    if (P.ground && P.slide <= 0 && f.fall && dy >= -0.0005 && y < R.fmin + 0.07) { f.fall = false; R.steps = (R.steps || 0) + 1; if (!puddleStep(b.x, b.z, clamp(S.speed / 12, 0.85, 1.3))) sfx('step', {vol:0.85 * clamp(S.speed / 12, 0.85, 1.2), pan:(b.x - P.x) * 1.5}); if (!REDUCED) { CAM.vy -= 0.3 * S.speed / 14 * rnd(0.7, 1.3); CAM.vroll += (i ? 1 : -1) * 0.012; } }
     f.dy = dy; f.y = y; } }
 function puddleStep(x, z, k) { // a foot that lands at a puddle's edge still clips the water
   for (const o of [0, -0.25, 0.25]) if (inPuddle(x, z + o)) { footSplash(x, z + o, o ? k * 0.85 : k); return true; }
@@ -2204,27 +2231,192 @@ function spawnRow() {
   S.nextRow = S.dist + len + rest;
 }
 
-function puff(x, y, z, color, n, sp) {
-  for (let k = 0; k < n; k++) { const m = new T.Mesh(BOX, bas(color)); const s = rnd(0.06, 0.16); m.scale.set(s, s, s); m.position.set(x, y, z); scene.add(m);
-    parts.push({m, vx:rnd(-sp, sp), vy:rnd(0, sp), vz:rnd(-sp, sp) + S.speed * 0.4, life:rnd(0.3, 0.7)}); }
+/* ---------- game feel: every effect below is driven by one number, j, the size of the collision (closing speed x how heavy the thing is; about 0-1.2) or by the runner's real speed ---------- */
+const FX = {hs:0, slo:1, ts:1, trauma:0, rumble:0, seed:0, v:0, heat:0, punch:0, q:1};       // hs: hit-stop left (s), slo: slow motion, ts: time scale this frame
+const CAM = {x:0, vx:0, y:4.5, vy:0, z:8.6, vz:0, roll:0, vroll:0, fov:0, vfov:0};
+const COMBO = {n:0, t:0, win:4, mult:1, best:1, puck:false}, TIER = [0, 3, 7, 12, 18];        // links in a row for x1 to x5
+const MASS = {cone:0.2, bin:0.35, barrier:0.45, pit:0.4, cyclist:0.55, coyote:0.45, zombie:0.6, scaffold:0.8, car:1, tram:1.15};
+function spr(o, k, to, w, z, dt) { // damped spring in small fixed steps, so it moves the same at 30 and 144 Hz
+  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, vk = 'v' + k; for (let i = 0; i < n; i++) { o[vk] += (w * w * (to - o[k]) - 2 * z * w * o[vk]) * h; o[k] += o[vk] * h; } }
+function timeScale(dt) { // a hit freezes the street for a few frames, then time eases back
+  if (FX.hs > 0) { FX.hs -= dt; return FX.ts = 0.05; }
+  FX.slo = Math.min(1, FX.slo + dt * (S.mode === 'dying' ? 0.9 : 4.5)); return FX.ts = S.mode === 'play' || S.mode === 'dying' ? FX.slo : 1; }
+function impact(j, dx, stop) { // j shakes the camera, kicks it along dx, stops time, muffles the music and buzzes a phone, all in proportion
+  j *= rnd(0.9, 1.1); FX.hs = Math.max(FX.hs, Math.min(0.13, stop === undefined ? 0.03 + 0.07 * j : stop)); FX.seed = Math.random() * 100;
+  if (!REDUCED) { FX.trauma = Math.min(1, FX.trauma + 0.62 * j); CAM.vx += (dx || 0) * j * 5; CAM.vy -= j * 2.2; CAM.vz += j * 5; CAM.vroll -= (dx || 0) * j * 0.5; }
+  if (j > 0.3) { muffle(j); try { if (COARSE && navigator.vibrate && !S.muted) navigator.vibrate(Math.round(18 + 70 * j)); } catch (e) {} }
 }
+
+/* pooled particles, one draw call each: chips tumble and bounce, drops and sparks stretch along their path, mist hangs. They live on the road, so it carries them past you */
+const PX = {}, PXK = ['chip', 'drop', 'spark'], WHITE = new T.Color(1, 1, 1);
+{ const shard = new T.IcosahedronGeometry(1, 0), a = shard.attributes.position; for (let i = 0; i < a.count; i++) { const k = 0.7 + 0.6 * hh(Math.round(a.getX(i) * 31 + a.getY(i) * 57 + a.getZ(i) * 83)); a.setXYZ(i, a.getX(i) * k, a.getY(i) * k * 0.42, a.getZ(i) * k * 0.8); } shard.computeVertexNormals();
+  const ball = new T.IcosahedronGeometry(1, 1);
+  for (const [k, g, m, max] of [['chip', shard, new T.MeshStandardMaterial({roughness:0.65, metalness:0, flatShading:true, envMapIntensity:0.9}), 160], ['drop', ball, new T.MeshStandardMaterial({roughness:0.22, metalness:0, envMapIntensity:1.2}), 160], ['spark', ball, new T.MeshBasicMaterial({color:new T.Color(5, 5, 5)}), 90]]) {
+    const im = new T.InstancedMesh(g, m, max); for (let i = 0; i < max; i++) im.setColorAt(i, WHITE); im.count = 0; im.visible = false; im.frustumCulled = false; scene.add(im); PX[k] = {m:im, max, a:[], free:[]}; } }
+const MIST = 70, mist = [], mistFree = [], mistGeo = new T.BufferGeometry(), mistA = {};
+for (const [k, n] of [['position', 3], ['aS', 2]]) { mistA[k] = new T.BufferAttribute(new Float32Array(MIST * n), n); mistA[k].setUsage(T.DynamicDrawUsage); mistGeo.setAttribute(k, mistA[k]); }
+const mistPts = new T.Points(mistGeo, new T.ShaderMaterial({transparent:true, depthWrite:false, fog:true, uniforms:T.UniformsUtils.merge([T.UniformsLib.fog, {uPx:{value:600}, uCol:{value:C(0x9aa3ad, 0.55)}}]),
+  vertexShader:`attribute vec2 aS; uniform float uPx; varying float vA, vR;
+#include <fog_pars_vertex>
+void main(){ vA = aS.y; vR = position.x * 7.0 + aS.x * 3.0; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; gl_PointSize = min(aS.x * uPx / max(-mvPosition.z, 0.5), 320.0);
+#include <fog_vertex>
+}`, fragmentShader:`uniform vec3 uCol; varying float vA, vR;
+#include <fog_pars_fragment>
+void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float an = atan(p.y, p.x), r = length(p) * (1.0 + 0.13 * sin(an * 3.0 + vR) + 0.08 * sin(an * 7.0 - vR * 2.0)); float a = smoothstep(1.0, 0.1, r); if (a < 0.01) discard;
+  gl_FragColor = vec4(uCol, a * a * vA);
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+#include <fog_fragment>
+}`})); mistPts.frustumCulled = false; mistPts.visible = false; scene.add(mistPts);
+const COLS = {}; const colOf = c => COLS[c] || (COLS[c] = C(c));
+function burst(kind, n, x, y, z, o) { // o: v = the velocity they inherit, sp = scatter speed, s = [min, max] size, col = colours, life
+  n = Math.max(1, Math.round(n * FX.q * rnd(0.8, 1.2))); const K = PX[kind], v = o.v || [0, 0, 0], sp = o.sp || 2, s = o.s || [0.02, 0.06], cols = o.col;
+  for (let i = 0; i < n && K.a.length < K.max; i++) { const p = K.free.pop() || {ax:new T.Vector3()}, th = Math.random() * 6.283, c = Math.random() * 2 - 1, r = Math.sqrt(1 - c * c), m = sp * rnd(0.25, 1), f = rnd(0.45, 1.1);
+    p.x = x + r * Math.cos(th) * 0.12; p.y = Math.max(0.03, y + c * 0.12); p.z = z + r * Math.sin(th) * 0.12; p.vx = v[0] * f + r * Math.cos(th) * m; p.vy = v[1] * f + Math.abs(c) * m; p.vz = v[2] * f + r * Math.sin(th) * m;
+    p.s = s[0] + (s[1] - s[0]) * Math.pow(Math.random(), 1.8); p.life = (o.life || 1.1) * rnd(0.6, 1.2); p.ax.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); p.ang = Math.random() * 6; p.spin = rnd(6, 22) * (Math.random() < 0.5 ? -1 : 1); p.c = colOf(cols[Math.floor(Math.random() * cols.length)]); K.a.push(p); } }
+function puffMist(n, x, y, z, size, vel, a) { n = Math.max(1, Math.round(n * FX.q));
+  for (let i = 0; i < n && mist.length < MIST; i++) { const p = mistFree.pop() || {}; const th = Math.random() * 6.283, m = vel * rnd(0.4, 1); p.x = x + Math.cos(th) * 0.12; p.y = y + 0.05; p.z = z + Math.sin(th) * 0.12; p.vx = Math.cos(th) * m; p.vz = Math.sin(th) * m; p.vy = vel * rnd(0.1, 0.35); p.s = size * rnd(0.7, 1.3); p.t = 0; p.d = rnd(0.35, 0.65); p.a = a; mist.push(p); } }
+function stepFx(dt, dz) {
+  for (const k of PXK) { const K = PX[k], A = K.a, ch = k === 'chip', sk = k === 'spark'; if (!A.length && !K.m.visible) continue; let n = 0; const drag = Math.exp(-(ch ? 0.7 : sk ? 2.2 : 1) * dt);
+    for (let i = 0; i < A.length; i++) { const p = A[i]; p.vy -= (sk ? 7 : 9.8) * dt; p.vx *= drag; p.vz *= drag; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt + dz; p.life -= dt; p.ang += p.spin * dt;
+      if (p.y < p.s * 0.4) { p.y = p.s * 0.4; if (ch || sk) { p.vy = p.vy < -0.7 ? -p.vy * rnd(0.25, 0.45) : 0; p.vx *= 0.7; p.vz *= 0.7; p.spin *= p.vy ? 0.6 : 0; } else p.life = 0; }
+      if (p.life <= 0 || p.z > 9) { K.free.push(p); continue; } A[n] = p; const f = Math.min(1, p.life * 5);
+      if (ch) { _dq.setFromAxisAngle(p.ax, p.ang); _ds.setScalar(p.s * f); }
+      else { _dd.set(p.vx, p.vy, p.vz + (sk ? 0 : dz / Math.max(dt, 0.004) * 0.15)); const q = _dd.length() || 1; _dq.setFromUnitVectors(_up, _dd.divideScalar(q)); _ds.set(p.s * f, (p.s + q * (sk ? 0.022 : 0.007)) * f, p.s * f); }
+      _dv.set(p.x, p.y, p.z); K.m.setMatrixAt(n, _dm.compose(_dv, _dq, _ds)); K.m.setColorAt(n, p.c); n++; }
+    A.length = n; K.m.count = n; K.m.visible = n > 0; K.m.instanceMatrix.needsUpdate = true; K.m.instanceColor.needsUpdate = true; }
+  if (mist.length || mistPts.visible) { let n = 0; for (let i = 0; i < mist.length; i++) { const p = mist[i]; p.t += dt; const u = p.t / p.d; if (u >= 1) { mistFree.push(p); continue; } const k = Math.exp(-3 * dt); p.vx *= k; p.vz *= k; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt + dz; mist[n] = p;
+      mistA.position.setXYZ(n, p.x, p.y, p.z); mistA.aS.setXY(n, p.s * (0.5 + u * 1.3), p.a * (1 - u) * (1 - u) * Math.min(1, u * 8)); n++; }
+    mist.length = n; mistGeo.setDrawRange(0, n); mistPts.visible = n > 0; mistA.position.needsUpdate = mistA.aS.needsUpdate = true; }
+}
+const _dv = new T.Vector3();
+function clearFx() { for (const k of PXK) { const K = PX[k]; K.free.push(...K.a); K.a.length = 0; K.m.count = 0; K.m.visible = false; } mistFree.push(...mist); mist.length = 0; mistPts.visible = false; }
+const PLASTIC = {cone:[0xe8641c, 0xe8641c, 0xd8d8d2], bin:[0x2a3a30, 0x4a4e52, 0x6b6250], barrier:[0xe8731c, 0xd8d4c8, 0x8a8f96], pit:[0x4a4640, 0x6b655a], car:[0xb8c4cc, 0x9fb0b8, 0x2a2c30], tram:[0xb8c4cc, 0xb3261c, 0x2a2c30], scaffold:[0x9aa0a6, 0x8a6b42], cyclist:[0x2a2c30, 0xb8bcc4]};
+const GORE = [0x5a120e, 0x6e1a12, 0x3a0d0a], ICE = [0xd8dee8, 0xb8c0ca];
+
+/* ragdolls: fifteen joints of the Rocketbox skeleton as Verlet points in the road's frame, sticks between them, and the bones turned to follow */
+const RJ = ['Pelvis', 'Neck', 'Head', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'R_UpperArm', 'R_Forearm', 'R_Hand', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Thigh', 'R_Calf', 'R_Foot'];
+const RW = [0.35, 0.4, 0.8, 0.5, 1.2, 1.6, 0.5, 1.2, 1.6, 0.4, 0.9, 1.3, 0.4, 0.9, 1.3], RR = [0.13, 0.12, 0.12, 0.1, 0.05, 0.04, 0.1, 0.05, 0.04, 0.12, 0.07, 0.06, 0.12, 0.07, 0.06]; // inverse mass, thickness
+const RL = [[0, 9], [0, 12], [9, 12], [0, 1], [1, 3], [1, 6], [3, 6], [3, 9], [6, 12], [3, 12], [6, 9], [0, 3], [0, 6], [1, 9], [1, 12], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11], [12, 13], [13, 14]];
+const RMIN = [[3, 5, 0.3], [6, 8, 0.3], [9, 11, 0.42], [12, 14, 0.42], [2, 0, 0.62], [2, 3, 0.2], [2, 6, 0.2], [10, 13, 0.15], [11, 14, 0.13], [4, 0, 0.2], [7, 0, 0.2]];        // joints that must not fold flat through each other (m)
+const RLIMB = [[9, 10], [10, 11], [12, 13], [13, 14], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8]], RH = 1 / 90;
+const rags = new Set(), _q1 = new T.Quaternion(), _q2 = new T.Quaternion(), _q3 = new T.Quaternion(), _v1 = new T.Vector3(), _v2 = new T.Vector3(), _v3 = new T.Vector3(), _v4 = new T.Vector3(), _m1 = new T.Matrix4();
+function ragBasis(r, q) { const p = r.p, up = _v1.set(p[3] - p[0], p[4] - p[1], p[5] - p[2]).normalize(), rt = _v2.set(p[18] - p[9] + p[36] - p[27], p[19] - p[10] + p[37] - p[28], p[20] - p[11] + p[38] - p[29]); rt.addScaledVector(up, -rt.dot(up)).normalize(); return q.setFromRotationMatrix(_m1.makeBasis(rt, up, _v3.crossVectors(rt, up))); }
+function ragdoll(root, vel, imp, at) { // vel: how the body was moving over the road; imp: the push, strongest at joint `at` and spreading out from it
+  const b = []; root.updateWorldMatrix(true, true); const by = {}; root.traverse(o => { if (o.isBone || /^Bip01/.test(o.name)) by[o.name] = o; }); for (const n of RJ) { const o = by['Bip01_' + n]; if (!o) return null; b.push(o); }
+  const r = {b, p:new Float32Array(45), o:new Float32Array(45), off:0, acc:0, still:0, asleep:false, age:0, thud:0, l:[], save:[]};
+  for (let i = 0; i < 15; i++) { b[i].getWorldPosition(_v1).toArray(r.p, i * 3); if (r.p[i * 3 + 1] < RR[i]) r.p[i * 3 + 1] = RR[i]; r.save.push(b[i].position.clone(), b[i].quaternion.clone()); }
+  const P3 = r.p, d = (i, j) => Math.hypot(P3[i * 3] - P3[j * 3], P3[i * 3 + 1] - P3[j * 3 + 1], P3[i * 3 + 2] - P3[j * 3 + 2]);
+  for (const [i, j] of RL) r.l.push(d(i, j)); for (let i = 0; i < 15; i++) { const k = 0.6 + 0.8 * Math.exp(-d(i, at) / 0.4); for (let c = 0; c < 3; c++) r.o[i * 3 + c] = P3[i * 3 + c] - (vel[c] + imp[c] * k + rnd(-0.35, 0.35)) * RH; }
+  r.q0 = ragBasis(r, new T.Quaternion()).clone().invert(); r.pq = b[0].getWorldQuaternion(new T.Quaternion()); rags.add(r); return r; }
+function stepRag(r, dt, dz, me) { // me: the runner's shins push a body in the way aside
+  r.off += dz; r.age += dt; if (r.asleep) return; r.acc = Math.min(r.acc + dt, RH * 5); const p = r.p, o = r.o; let moved = false;
+  while (r.acc >= RH) { r.acc -= RH; moved = true; let mx = 0, hit = 0;
+    for (let i = 0; i < 45; i += 3) for (let c = 0; c < 3; c++) { const v = (p[i + c] - o[i + c]) * 0.997; o[i + c] = p[i + c]; p[i + c] += v - (c === 1 ? 11 * RH * RH : 0); mx = Math.max(mx, Math.abs(v)); }
+    for (let it = 0; it < 6; it++) {
+      for (let k = 0; k < RL.length + RMIN.length; k++) { const mn = k >= RL.length, L = mn ? RMIN[k - RL.length] : RL[k], a = L[0] * 3, b = L[1] * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-4, want = mn ? L[2] : r.l[k]; if (mn && d >= want) continue;
+        const wa = RW[L[0]], wb = RW[L[1]], f = (d - want) / d / (wa + wb); p[a] += x * f * wa; p[a + 1] += y * f * wa; p[a + 2] += z * f * wa; p[b] -= x * f * wb; p[b + 1] -= y * f * wb; p[b + 2] -= z * f * wb; }
+      for (let i = 0; i < 15; i++) { const a = i * 3; if (p[a + 1] < RR[i]) { if (it === 0 && i < 2) hit = Math.max(hit, (o[a + 1] - p[a + 1]) / RH); p[a + 1] = RR[i]; o[a + 1] = p[a + 1]; o[a] += (p[a] - o[a]) * 0.1; o[a + 2] += (p[a + 2] - o[a + 2]) * 0.1; } }
+    }
+    if (r.wall) for (let a = 0; a < 45; a += 3) if (Math.abs(p[a] - r.wall.x) < r.wall.hw && p[a + 1] < r.wall.y && p[a + 2] < r.wall.z) { p[a + 2] = r.wall.z; o[a + 2] = r.wall.z - 0.012; } // thrown back off the bonnet, never through it
+    if (me) for (let a = 0; a < 45; a += 3) { const x = p[a] - P.x, z = p[a + 2] + r.off; if (Math.abs(z) < 0.5 && Math.abs(x) < 0.42 && p[a + 1] < P.y + 0.9 && p[a + 1] > P.y - 0.05) p[a] += (r.side || (r.side = x >= 0 ? 1 : -1)) * Math.min(0.42 - Math.abs(x), 5 * RH); }
+    if (hit > 1.5 && r.age - r.thud > 0.25) { r.thud = r.age; const k = clamp(hit / 7, 0.15, 1), d = Math.hypot(p[0] - P.x, p[2] + r.off); sfx('step', {vol:1.3 * k / (1 + d * 0.06), rate:0.5 + 0.15 * (1 - k), pan:(p[0] - P.x) / 7}); puffMist(5 * k + 1, p[0], 0, p[2] + r.off, 0.5 + 0.6 * k, 1.5 * k, 0.4); if (d < 12 && !REDUCED) FX.trauma = Math.max(FX.trauma, 0.3 * k * (1 - d / 12)); }
+    r.still = mx < 0.0016 ? r.still + 1 : 0; if (r.still > 20 || r.age > 5) { r.asleep = true; break; } }
+  if (moved) ragPose(r); }
+function ragPose(r) { const p = r.p, b = r.b, pel = b[0], par = pel.parent; par.updateWorldMatrix(true, false); par.matrixWorld.decompose(_v1, _q3, _v2); _q3.invert();
+  ragBasis(r, _q1).multiply(r.q0).multiply(r.pq); pel.quaternion.copy(_q3.multiply(_q1)); pel.position.copy(par.worldToLocal(_v1.set(p[0], p[1], p[2] + r.off))); pel.updateMatrixWorld(true);
+  for (const [i, j] of RLIMB) { const o = b[i], c = b[j]; o.matrixWorld.decompose(_v1, _q1, _v2); _v3.setFromMatrixPosition(c.matrixWorld).sub(_v1).normalize(); _v4.set(p[j * 3] - p[i * 3], p[j * 3 + 1] - p[i * 3 + 1], p[j * 3 + 2] - p[i * 3 + 2]).normalize();
+    _q2.setFromUnitVectors(_v3, _v4).multiply(_q1); o.parent.matrixWorld.decompose(_v1, _q3, _v2); o.quaternion.copy(_q3.invert().multiply(_q2)); o.updateMatrixWorld(true); } }
+function stepFly(e, dt) { // a cone, bin or barrier that was kicked: thrown ahead, spinning, bouncing, scraping to a stop
+  const f = e.fly; if (f.rest) return; f.vy -= 9.8 * dt; f.y += f.vy * dt; e.x += f.vx * dt; e.z += f.vz * dt; f.rx += f.wx * dt; f.rz += f.wz * dt; const lift = Math.min(Math.abs(Math.sin(f.rx)) + Math.abs(Math.sin(f.rz)), 1) * (e.type === 'barrier' ? 0.12 : 0.24);
+  if (f.y < lift && f.vy < 0) { const k = -f.vy; f.y = lift; f.vy = k > 1.2 ? k * rnd(0.25, 0.42) : 0; f.vx *= 0.6; f.vz *= 0.6; f.wx *= 0.55; f.wz *= 0.55; if (k > 1.2) sfx('step', {vol:0.3 * Math.min(k / 3, 1), rate:1.5, pan:(e.x - P.x) / 6}); else if (Math.abs(f.vz) + Math.abs(f.vx) < 0.4) f.rest = true; }
+  e.mesh.position.x = e.x; e.mesh.position.y = f.y; e.mesh.rotation.x = f.rx; e.mesh.rotation.z = f.rz; }
+
+/* procedural layers over the clips: each frame undoes last frame's turn, lets the clip write, then turns the bone again */
+const Y_AX = new T.Vector3(0, 1, 0), X_AX = new T.Vector3(1, 0, 0), Z_AX = new T.Vector3(0, 0, 1);
+const clean = L => { for (const o of L) if (o.pq) o.b.quaternion.copy(o.pq); }, keep = L => { for (const o of L) (o.pq || (o.pq = new T.Quaternion())).copy(o.b.quaternion); };
+function twist(b, axis, ang) { if (Math.abs(ang) < 0.003) return; b.parent.matrixWorld.decompose(_v1, _q3, _v2); _q1.copy(_q3).invert(); b.quaternion.premultiply(_q3.premultiply(_q2.setFromAxisAngle(axis, ang)).premultiply(_q1)); }
+const BODY = {lean:0, vlean:0, yaw:0, vyaw:0, pitch:0, vpitch:0, sq:0, vsq:0, flinch:0, vflinch:0, look:0, vlook:0, lookT:3, lookDir:1};
+function driveBody(dt) { // the runner leans into a turn, pitches with acceleration, sinks on a landing, flinches from a near miss and checks behind when the horde is close
+  const air = P.ground ? 1 : 0.6, sl = P.slide > 0 ? 0.35 : 1, v = Math.max(FX.v, 6), on = S.mode === 'play';
+  spr(BODY, 'lean', on ? clamp(-P.vx * 0.026, -0.3, 0.3) * air * sl : 0, 17, 0.6, dt); spr(BODY, 'yaw', on ? clamp(-Math.atan2(P.vx, v) * 0.6, -0.5, 0.5) * sl : 0, 15, 0.75, dt);
+  spr(BODY, 'pitch', on && P.ground && P.slide <= 0 ? -0.05 * clamp((v - 11) / 9, 0, 1) - 0.28 * clamp(1 - S.slow, 0, 0.5) : 0, 10, 0.8, dt); spr(BODY, 'sq', 0, 22, 0.42, dt); spr(BODY, 'flinch', 0, 13, 0.55, dt);
+  if (on && S.gap < 45 && P.ground && P.slide <= 0 && P.shotT <= 0) { if ((BODY.lookT -= dt) < -0.65) { BODY.lookT = rnd(2.6, 5.5); BODY.lookDir = Math.random() < 0.5 ? 1 : -1; } } else BODY.lookT = Math.max(BODY.lookT, 0.8);
+  spr(BODY, 'look', BODY.lookT < 0 ? BODY.lookDir : 0, 13, 0.9, dt);
+  player.rotation.set(BODY.pitch, BODY.yaw, BODY.lean, 'YXZ'); const q = clamp(BODY.sq, -0.09, 0.06); player.scale.set(1 - q * 0.4, 1 + q, 1 - q * 0.4); }
+function bodyBones() { const L = RUN.proc; twist(L[0].b, Z_AX, BODY.flinch * 0.5); twist(L[0].b, Y_AX, BODY.look * 0.45 - BODY.yaw * 0.4); twist(L[1].b, Y_AX, BODY.look * 0.55); twist(L[2].b, Y_AX, BODY.look * 0.55 - BODY.yaw * 0.3); twist(L[2].b, Z_AX, -BODY.lean * 0.7 + BODY.flinch * 0.4); }
+function trackHead(e, dt, udt) { // zombies turn their heads to you as they come
+  const U = e.mesh.userData; if (U.head === undefined) { U.head = null; U.model.traverse(o => { if (o.name === 'Bip01_Head') U.head = [{b:o}]; }); U.hy = 0; }
+  if (!U.head) { U.mix.update(udt); return; } clean(U.head); U.mix.update(udt); keep(U.head); if (e.z < -45) return;
+  U.hy = lerp(U.hy, e.z < 0.5 && !(e.stun > 0) ? clamp(Math.atan2(P.x - e.x, Math.max(1, -e.z)) - e.mesh.rotation.y, -1, 1) : 0, Math.min(1, dt * 6)); twist(U.head[0].b, Y_AX, U.hy); twist(U.head[0].b, Z_AX, 0.16 * Math.sin(S.t * 1.7 + e.ph)); }
+
+/* combo: late dodges, late jumps, slides, hits. The later you leave it the more it pays; links in a row raise the multiplier, one hit loses it */
+const PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19];
+function comboSet(n) { COMBO.n = n; let m = 1; while (m < 5 && n >= TIER[m]) m++; COMBO.mult = m; COMBO.best = Math.max(COMBO.best, m); COMBO.win = lerp(4.4, 2.6, (m - 1) / 4); }
+function style(label, pts, counted, k) { // k: 0-1, how good it was; counted: points the score already gives for this
+  const was = COMBO.mult; comboSet(COMBO.n + 1); COMBO.t = COMBO.win; const m = COMBO.mult, got = (counted || 0) + Math.max(1, Math.round((pts * m - (counted || 0)) * 0.5)); S.bonus += got - (counted || 0);
+  if (sfx('token', {vol:0.2 + 0.16 * k, rate:Math.pow(2, PENTA[Math.min(COMBO.n - 1, 8)] / 12) * 0.8, vary:0.008})) { if (m > was) sfx('chime', {vol:0.3 + 0.06 * m, rate:Math.pow(2, PENTA[m] / 12) * 0.85, vary:0, delay:0.06}); }
+  FX.punch = Math.min(1, FX.punch + 0.25 + 0.4 * k + (m > was ? 0.4 : 0)); comboPop(label, got, k, m > was);
+  if (m === 5 && !COMBO.puck) { COMBO.puck = true; S.pucks = Math.min(9, S.pucks + 1); S.tipFlash = S.t; sfx('puckGet', {vol:0.4}); } }  // reaching x5 earns a puck, once per combo
+function comboLose() { if (COMBO.mult > 1 && S.mode === 'play') { const el = $('hCombo'); if (el.animate && !REDUCED) el.animate([{transform:'translateX(-5px) rotate(-2deg)'}, {transform:'translateX(5px) rotate(1deg)'}, {transform:'none'}], {duration:240}); } comboSet(0); COMBO.t = 0; COMBO.puck = false; }
+function comboTick(dt) { if (COMBO.n && (COMBO.t -= dt) <= 0) { if (COMBO.mult > 1) { comboSet(TIER[COMBO.mult - 1] - 1); COMBO.t = COMBO.win * 0.6; COMBO.puck = false; } else comboLose(); } // runs out: slips one step at a time
+  FX.heat = lerp(FX.heat, 0.4 * clamp((FX.v - 11) / 9, 0, 1) + 0.6 * (COMBO.mult - 1) / 4, Math.min(1, dt * 1.5)); FX.punch = Math.max(0, FX.punch - dt * 2.6); }
+function comboPop(label, got, k, up) { const el = $('hPop'); el.textContent = label + ' +' + got; if (!el.animate) return; const s = 1 + (REDUCED ? 0 : 0.14 + 0.3 * k), a = REDUCED ? 0 : rnd(-3, 3);
+  if (comboPop.a) comboPop.a.cancel(); comboPop.a = el.animate([{opacity:0, transform:'scale(' + s + ') rotate(' + a + 'deg)'}, {opacity:1, transform:'scale(1)', offset:0.14}, {opacity:1, offset:0.75}, {opacity:0, transform:'translateY(-6px)'}], {duration:1100 + 300 * k, fill:'forwards'});
+  if (up && !REDUCED) $('hMult').animate([{transform:'scale(' + (1.35 + 0.1 * COMBO.mult) + ')'}, {transform:'scale(1)'}], {duration:320, easing:'cubic-bezier(.2,1.6,.4,1)'}); }
+const CLOSE = {jump:['Late jump', 'Over it', 'Just cleared'], slide:['Under it', 'Low bridge', 'Ducked it'], side:['Close call', 'Near miss', 'Side-step']};
+function nearMiss(e, ph, dt, half) { // how many seconds from contact you still were when you left its path
+  const cl = e.pz === undefined || dt <= 0 ? 0 : (e.z - e.pz) / dt; e.pz = e.z; if (e.hit || e.judged || !e.hint || e.flee || e.dead > 0) return;
+  const px = Math.abs(P.x - e.x), inPath = px <= e.hw + 0.18 && P.y < e.y1 && P.y + ph > e.y0;
+  if (e.z < -half) { if (inPath && cl > 1) { const ttc = (-half - e.z) / cl; if (ttc < 0.5) { e.ttc = ttc; e.ttcT = S.t; } } return; }
+  const big = MASS[e.type] || 0.3; if (cl > 3 && px < e.hw + 2.6 && (e.type === 'tram' || e.type === 'car')) FX.rumble = Math.max(FX.rumble, 0.36 * big * cl / 20 * clamp(1.6 - (px - e.hw) * 0.5, 0.4, 1)); // steel going by at arm's length shakes the camera
+  if (e.z < Math.min(half, -half + 5)) return; e.judged = true;
+  if (e.ttc === undefined || P.inv > 0 || S.sinceHit < 1 || (P.actT || -9) < e.ttcT - 0.35) return;
+  const k = clamp(1 - e.ttc / 0.5, 0.05, 1), how = P.act === 'side' || px > e.hw + 0.18 ? 'side' : e.type === 'scaffold' ? 'slide' : 'jump', away = Math.sign(P.x - e.x) || (Math.random() < 0.5 ? 1 : -1);
+  toast('Close call! Late moves build a combo'); S.gap = Math.min(100, S.gap + 2 * k); P.mo = Math.min(0.12, P.mo + 0.06 * k); style(k > 0.85 ? 'Hair’s breadth' : pick(CLOSE[how]), 4 + 8 * k * (0.6 + 0.6 * big), 0, k);
+  sfx('whoosh', {vol:0.35 + 0.5 * k * big, pan:clamp((e.x - P.x) / 3, -0.8, 0.8), rate:0.75 + 0.3 * k, vary:0.1}); if (k > 0.7) FX.slo = Math.min(FX.slo, 1 - 0.55 * k);
+  if (!REDUCED) { CAM.vx += away * k * big * 1.6; CAM.vroll += away * k * 0.12; BODY.vflinch -= away * k * 5; } }
+
+/* camera: springs with weight, not a rig bolted to the runner. Zoom, pull and lean follow real speed; shake is smooth noise scaled by the square of what is left of the blow */
+const shakeN = (t, s) => Math.sin(t * 41 + s) * 0.55 + Math.sin(t * 67 + s * 2.3) * 0.3 + Math.sin(t * 23 + s * 5.1) * 0.35;
+function driveCamera(dt) {
+  const M = REDUCED ? 0 : 1, die = S.mode === 'dying', run = S.mode === 'play' || die, tall = camera.aspect < 1, sp = run ? clamp((FX.v - 9) / 11, 0, 1.15) : 0, close = run ? clamp(1 - S.gap / 40, 0, 1) : 0;
+  spr(CAM, 'x', P.x * (tall ? 0.8 : 0.55) + clamp(P.vx * 0.03, -0.4, 0.4) * M, 11, 0.92, dt);
+  spr(CAM, 'y', 4.5 + (P.y * 0.16 - (P.slide > 0 ? 0.25 : 0) + close * 0.45 - (die ? 1.1 : 0)) * M, 10, 0.7, dt); spr(CAM, 'z', 8.6 - (sp * 0.45 + (die ? 1 : 0)) * M, 8, 0.8, dt);
+  spr(CAM, 'roll', (clamp(-P.vx * 0.0021, -0.045, 0.045) + (die ? 0.05 : 0)) * M, 13, 0.6, dt); spr(CAM, 'fov', (Math.pow(sp, 1.4) * 6 + FX.heat * 2 + FX.punch * 2.2 + (P.slide > 0 ? 1.2 : 0)) * (tall ? 0.6 : 1) * M, 9, 0.85, dt);
+  FX.trauma = Math.max(0, FX.trauma - dt * 1.7); FX.rumble = Math.max(0, FX.rumble - dt * 1.4); const t = performance.now() / 1000, a = Math.pow(Math.max(FX.trauma, FX.rumble), 2) * M, s = FX.seed;
+  const fov = fovBase + clamp(CAM.fov, -4, 11); if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  camera.position.set(CAM.x + shakeN(t, s) * a * 0.3, Math.max(1.6, CAM.y + shakeN(t, s + 9) * a * 0.26), CAM.z); camera.lookAt(CAM.x + clamp(P.vx * 0.012, -0.25, 0.25) * M + shakeN(t, s + 21) * a * 0.35, 1.5, -7); camera.rotateZ(CAM.roll + shakeN(t, s + 33) * a * 0.045);
+  if (finalPass) { const u = finalPass.uniforms, b = run && q.level === 0 && !window.__cam ? M : 0; // motion blur: the street streams out from the vanishing point with the square of speed; the runner, who is not moving across the frame, stays sharp
+    u.uBlur.value.set(0.5, 0.6, 0.045 * Math.pow(clamp((FX.v * FX.ts - 10) / 10, 0, 1.2), 2) * b, clamp(CAM.vx * 0.0011, -0.012, 0.012) * FX.ts * b); u.uAsp.value = camera.aspect; u.uChroma.value = 0.006 + a * 0.03;
+    camera.updateMatrixWorld(); _v1.set(CAM.x, 2.4, -400).project(camera); u.uBlur.value.x = _v1.x * 0.5 + 0.5; u.uBlur.value.y = _v1.y * 0.5 + 0.5; _v1.set(P.x, P.y + 0.9, 0).project(camera); u.uMe.value.set(_v1.x * 0.5 + 0.5, _v1.y * 0.5 + 0.5, tall ? 0.09 : 0.15); }
+}
+function resetFeel() { for (const r of rags) rags.delete(r); if (RUN && RUN.rag) { RUN.rag.b.forEach((b, i) => { b.position.copy(RUN.rag.save[i * 2]); b.quaternion.copy(RUN.rag.save[i * 2 + 1]); }); RUN.rag = null; for (const o of RUN.proc) o.pq = null; } clearFx(); comboSet(0); COMBO.best = 1; COMBO.t = 0; COMBO.puck = false;
+  Object.assign(FX, {hs:0, slo:1, trauma:0, rumble:0, heat:0, punch:0}); for (const k in BODY) BODY[k] = 0; BODY.lookT = 3; BODY.lookDir = 1; CAM.fov = -3; Object.assign(P, {vx:0, mo:0, actT:-9, act:'', shotQ:-9}); }
 
 /* ---------- game flow ---------- */
 function reset() {
-  for (const e of ents) drop(e); for (const s of shots) scene.remove(s.m); for (const p of parts) scene.remove(p.m);
-  ents = []; shots = []; parts = []; clearSplash();
-  Object.assign(S, {mode:'play', dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, kills:0, bumps:0, tokens:0, shake:0, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20});
+  for (const e of ents) drop(e); for (const s of shots) scene.remove(s.m);
+  ents = []; shots = []; clearSplash(); resetFeel();
+  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, kills:0, bumps:0, tokens:0, bonus:0, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20});
   Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0});
   for (const b of buildings) skin(b); inters.forEach(setInter);
   $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('pause').textContent = 'Pause';
 }
 const BUMP_PTS = 40; // a cyclist knocked off with a puck
-const score = () => Math.floor(S.dist) + S.kills * 25 + (S.bumps || 0) * BUMP_PTS + S.tokens * 10;
-function hurt(dmg, bite) {
+const score = () => Math.floor(S.dist) + S.kills * 25 + (S.bumps || 0) * BUMP_PTS + S.tokens * 10 + S.bonus;
+function hurt(dmg, bite, e, v) { // the lead you lose is fixed by what you hit; how it feels comes from how fast and how heavy it was
   if (P.inv > 0) return;
-  S.gap -= dmg; P.inv = 1.0; S.slow = 0.55; S.sinceHit = 0; S.shake = REDUCED ? 0 : 0.3;
-  if (!sfx(bite ? 'bite' : 'hit', {vol:0.8}) || !sfx('hurt', {vol:0.6, delay:0.04})) tone(bite ? 110 : 160, 0.28, 'sawtooth', 0.09, 50); if (bite) groan({x:P.x, z:-0.5, who:0}, 1.5); puff(P.x, P.y + 1, 0, bite ? 0xb3221a : 0xc9b458, 10, 3);
-  if (S.gap <= 0) { S.gap = 0; S.mode = 'dying'; S.dying = 0; if (!sfx('hordeSwell', {vol:0.8, vary:0})) tone(90, 0.9, 'sawtooth', 0.1, 35); }
+  const type = e ? e.type : 'cone', closing = v + Math.max(0, e && e.drive ? e.cv || 0 : e && e.vs || 0), j = clamp((MASS[type] || 0.5) * closing / 16, 0.15, 1.3), side = e ? clamp(P.x - e.x, -1, 1) : 0, y = P.y + (type === 'cone' || type === 'pit' ? 0.35 : 1);
+  comboLose(); S.gap -= dmg; P.inv = 1.0; S.slow = lerp(0.68, 0.42, clamp(j, 0, 1)); P.mo = 0; S.sinceHit = 0; impact(0.35 + 0.65 * j, side || rnd(-0.5, 0.5));
+  if (!sfx(bite ? 'bite' : 'hit', {vol:0.55 + 0.4 * j, rate:1.18 - 0.28 * j}) || !sfx('hurt', {vol:0.6, delay:0.04})) tone(bite ? 110 : 160, 0.28, 'sawtooth', 0.09, 50); if (bite) groan({x:P.x, z:-0.5, who:0}, 1.5);
+  if (j > 0.5 && !bite) { tone(110, 0.2, 'sine', 0.12 * j, 38); if (type === 'car' || type === 'tram') sfx('crash', {vol:0.35 * j, rate:0.8}); }
+  if (bite) burst('drop', 16, P.x, y, -0.2, {v:[side, 1.5, -v * 0.6], sp:2.4, s:[0.012, 0.035], col:GORE}); else burst('chip', 7 + 12 * j, P.x - side * 0.3, y, -0.4, {v:[-side, 1.4 + j, -v * 0.75], sp:1.5 + 2.5 * j, s:[0.02, 0.05 + 0.04 * j], col:PLASTIC[type] || PLASTIC.pit, life:1.6});
+  if (type === 'car' || type === 'tram' || type === 'scaffold') burst('spark', 16 * j, P.x, y * 0.7, -0.4, {v:[-side * 2, 1.5, -v * 0.6], sp:4 * j, s:[0.008, 0.016], col:[0xffc070, 0xff9a40], life:0.5});
+  if (e && !e.mesh.userData.mix && (type === 'cone' || type === 'bin' || type === 'barrier')) { const m = type === 'cone' ? 1 : type === 'bin' ? 0.7 : 0.55; e.fly = {y:0, vx:-side * rnd(1.5, 3.5) * m, vy:rnd(2.2, 3.6) * m * v / 13, vz:-v * rnd(0.9, 1.15) * m - v * 0.15, rx:0, rz:0, wx:-rnd(6, 11) * m, wz:rnd(-7, 7) * m}; }
+  BODY.vpitch -= 3 * j; BODY.vsq -= 1.4 * j; BODY.vflinch += side * 5 * j;
+  if (S.gap <= 0) { S.gap = 0; S.mode = 'dying'; S.dying = 0; FX.slo = 0.3; FX.hs = 0.11; if (!sfx('hordeSwell', {vol:0.8, vary:0})) tone(90, 0.9, 'sawtooth', 0.1, 35);
+    if (RUN && RUN.m) { player.position.set(P.x, P.y, 0); const heavy = type === 'car' || type === 'tram'; RUN.rag = ragdoll(RUN.m, [P.vx * 0.5, P.vy * 0.6, heavy ? -0.5 : -v * 0.7], [side * 2 + rnd(-0.6, 0.6), 1.2 + 1.6 * j, heavy ? 2 + closing * 0.16 : -1.5], type === 'cone' || type === 'pit' ? pick([11, 14]) : heavy ? 0 : pick([1, 3, 6])); if (RUN.rag && heavy) RUN.rag.wall = {x:e.x, hw:e.hw + 0.1, y:e.y1 + 0.2, z:Math.min(e.z + e.len / 2 + 0.05, 0.1)}; } }
 }
 /* ---------- player name and leaderboard: shared through the artifact's database where possible, always kept on this device too ---------- */
 const LB = {db:null, uid:null, docs:[], mine:null, local:[], live:false, state:'local', reason:'', writing:Promise.resolve(), last:null};
@@ -2298,18 +2490,20 @@ function endGame() {
   sfx('stinger', {vol:0.7, vary:0});   // the game-over hit; the chase drums have just cut out
   if (sc > S.best) { S.best = sc; try { localStorage.setItem('hogtown-best', String(sc)); } catch (e) {} }
   $('overWhere').textContent = d.name;
-  $('overLine').textContent = 'The horde caught up with you on ' + d.street + ', ' + Math.floor(S.dist).toLocaleString() + ' metres after setting out from ' + STARTS[START].at + '.';
+  $('overLine').textContent = 'The horde caught up with you on ' + d.street + ', ' + Math.floor(S.dist).toLocaleString() + ' metres after setting out from ' + STARTS[START].at + '.' + (S.bonus > 0 ? ' Style points: ' + S.bonus.toLocaleString() + ', best combo ×' + COMBO.best + '.' : '');
   $('oDist').textContent = Math.floor(S.dist).toLocaleString() + ' m'; $('oScore').textContent = sc.toLocaleString();
   $('oKills').textContent = S.kills; $('oBest').textContent = S.best.toLocaleString();
   recordRun({name:PLAYER.name, score:sc, dist:Math.floor(S.dist), kills:S.kills, where:d.name, at:Date.now()});
   $('hHint').hidden = true; $('over').hidden = false; $('again').focus();
 }
-function move(dir) { if (S.mode !== 'play') return; const l = clamp(P.lane + dir, 0, 2); if (l !== P.lane) { P.lane = l; if (!sfx('whoosh', {vol:0.4, pan:dir * 0.3, vary:0.08})) tone(300, 0.06, 'triangle', 0.03, 380); } }
+function move(dir) { if (S.mode !== 'play') return; const l = clamp(P.lane + dir, 0, 2); if (l === P.lane) { BODY.vlean -= dir * 1.6; return; } { P.lane = l; P.actT = S.t; P.act = 'side'; P.vx += dir * 3.2; // push off the outside foot
+     if (!sfx('whoosh', {vol:0.4, pan:dir * 0.3, vary:0.08})) tone(300, 0.06, 'triangle', 0.03, 380); } }
 function jump(down) {
   if (S.mode !== 'play') return;
   if (!down) return; // a quick tap gets the full jump
+  P.actT = S.t; P.act = 'jump'; if (P.ground) { BODY.vsq += 1.1; if (!REDUCED) CAM.vy -= 0.5; }
   if (P.ground) { P.vy = 9.4; P.ground = false; P.jumps = 1; P.slide = 0; if (!sfx('grunt', {vol:0.5})) tone(420, 0.12, 'square', 0.04, 720); }
-  else if (P.jumps < 2) { P.vy = 8; P.jumps = 2; if (sfx('whoosh', {vol:0.5, rate:1.15})) sfx('grunt', {vol:0.45, rate:1.1}); else tone(560, 0.12, 'square', 0.04, 900); puff(P.x, P.y, 0, 0xece7da, 5, 1.5); }
+  else if (P.jumps < 2) { P.vy = 8; P.jumps = 2; if (sfx('whoosh', {vol:0.5, rate:1.15})) sfx('grunt', {vol:0.45, rate:1.1}); else tone(560, 0.12, 'square', 0.04, 900); BODY.vsq += 0.9; puffMist(4, P.x, P.y, 0.1, 0.4, 1.4, 0.3); }
   else P.jumpQ = S.t; // pressed just before landing: jump again on touchdown
 }
 function slide(down) {
@@ -2317,17 +2511,17 @@ function slide(down) {
   if (P.ground) startSlide();
   else { P.vy = Math.min(P.vy, -14); P.slideQ = S.t; } // pressed in the air: drop fast and slide on landing, held or not
 }
-function startSlide() { P.slide = 1.0; P.slideDur = 0; if (!sfx('skid', {vol:0.6})) tone(200, 0.15, 'triangle', 0.05, 120);
+function startSlide() { P.slide = 1.0; P.slideDur = 0; P.actT = S.t; P.act = 'slide'; P.mo = Math.min(0.12, P.mo + 0.07); if (!REDUCED) CAM.vy -= 1.2; puffMist(4, P.x, 0, 0.3, 0.5, 1.8, 0.35); burst('chip', 5, P.x, 0.05, 0.2, {v:[P.vx * 0.3, 1.2, -FX.v * 0.5], sp:1.3, s:[0.008, 0.02], col:PLASTIC.pit, life:0.8}); if (!sfx('skid', {vol:0.6})) tone(200, 0.15, 'triangle', 0.05, 120);
 }
 function shoot() {
-  if (S.mode !== 'play' || S.cool > 0) return;
+  if (S.mode !== 'play') return; if (S.cool > 0) { P.shotQ = S.t; return; } P.shotQ = -9; // pressed a moment early: it fires as soon as the stick is back
   if (S.pucks <= 0) { if (!sfx('dry', {vol:0.6})) tone(140, 0.06, 'square', 0.03); return; }
   S.pucks--; S.cool = SHOT_T; P.shotT = SHOT_T; P.shotFired = false; if (!sfx('windup', {vol:0.55})) tone(260, 0.12, 'sine', 0.03, 180); // the wind-up; the puck leaves at the strike
 }
 const SHOT_T = 0.42;
 function firePuck() {
-  const m = new T.Group(); cyl(m, 0.16, 0.08, bas(0x0b0d12), 0, 0, 0); glow(m, 0xece7da, 1.1, 0, 0, 0, 0.5); m.position.set(P.x + 0.25, Math.max(0.18, P.y + 0.18), -1.1); scene.add(m);
-  shots.push({m, x:P.x, z:-1.1}); if (!sfx('shot', {vol:1.1, vary:0.04})) { tone(900, 0.1, 'square', 0.05, 240); tone(140, 0.05, 'triangle', 0.06, 90); } puff(P.x + 0.3, 0.1, -0.9, 0xd8dee8, 6, 1.6);
+  const m = new T.Group(); cyl(m, 0.16, 0.08, bas(0x0b0d12), 0, 0, 0); glow(m, 0xece7da, 1.1, 0, 0, 0, 0.5); m.position.set(P.x + 0.25, Math.max(0.18, P.y + 0.18), -1.1); m.scale.set(1, 1, 2.2); scene.add(m);
+  shots.push({m, x:P.x, z:-1.1}); if (!sfx('shot', {vol:1.1, vary:0.04})) { tone(900, 0.1, 'square', 0.05, 240); tone(140, 0.05, 'triangle', 0.06, 90); } burst('chip', 7, P.x + 0.3, 0.08, -0.9, {v:[0.4, 1.4, -9], sp:1.7, s:[0.006, 0.02], col:ICE, life:0.6}); puffMist(3, P.x + 0.3, P.y, -1, 0.35, 1.6, 0.35); if (!REDUCED) { CAM.vz += 1.6; CAM.vroll += rnd(0.05, 0.12); FX.trauma = Math.max(FX.trauma, 0.24); } FX.punch = Math.min(1, FX.punch + 0.15);
 }
 function togglePause() {
   if (S.mode === 'play') { S.mode = 'paused'; $('pause').textContent = 'Resume'; $('hHint').hidden = false; $('hHint').textContent = 'Paused'; hudCache.hint = null; }
@@ -2362,25 +2556,26 @@ function scroll(dz) {
 
 function update(dt) {
   S.t += dt;
-  if (S.mode === 'title') { S.dist += 4 * dt; scroll(4 * dt); P.phase += dt * 9; return; }
+  if (S.mode === 'title') { FX.v = 4; S.dist += 4 * dt; scroll(4 * dt); P.phase += dt * 9; return; }
   if (S.mode === 'paused' || S.mode === 'over') return;
-  if (S.mode === 'dying') { S.dying += dt; const v = S.speed * Math.max(0, 0.4 - S.dying); scroll(v * dt); for (const e of ents) e.mesh.position.z = (e.z += v * dt); stepParts(dt); stepSplash(dt, v * dt); if (S.dying > 1.2) endGame(); return; }
+  if (S.mode === 'dying') { S.dying += dt; const v = S.speed * Math.max(0, 0.4 - S.dying); FX.v = v; scroll(v * dt); for (const e of ents) { if (e.fly) stepFly(e, dt); e.mesh.position.z = (e.z += v * dt); if (e.rag) stepRag(e.rag, dt, v * dt); } if (RUN && RUN.rag) stepRag(RUN.rag, dt, v * dt); stepFx(dt, v * dt); stepSplash(dt, v * dt); if (S.dying > 1.2) endGame(); return; }
 
   S.speed = 11 + Math.min(9, S.dist * 0.006);
-  S.slow = Math.min(1, S.slow + dt * 0.9);
-  const v = S.speed * S.slow, dz = v * dt;
+  S.slow = Math.min(1, S.slow + dt * 3.2 * (1.08 - S.slow)); P.mo *= Math.exp(-2 * dt); // getting back to speed: hard at first, then easing in
+  const v = S.speed * S.slow * (1 + P.mo), dz = v * dt; FX.v = v; comboTick(dt);
   S.dist += dz; scroll(dz);
-  S.sinceHit += dt; S.cool -= dt; S.banner -= dt; S.shake = Math.max(0, S.shake - dt);
+  S.sinceHit += dt; S.cool -= dt; S.banner -= dt;
   if (S.sinceHit > 1.6) S.gap = Math.min(100, S.gap + lerp(3.2, 1.8, Math.min(1, S.dist / 1500)) * dt);
   const dn = Math.floor(mapAt() / DLEN); if (dn !== S.lastD) { if (S.lastD >= 0 && !sfx('chime', {vol:0.45, vary:0})) tone(660, 0.18, 'triangle', 0.05, 990); S.lastD = dn; S.banner = 2.8; }
 
   // player
   P.inv -= dt; if (P.shotT > 0) { P.shotT -= dt; if (!P.shotFired && 1 - P.shotT / SHOT_T >= 0.47) { P.shotFired = true; firePuck(); } } P.phase += dt * v * 1.15;
-  const tx = LANES[P.lane], step = 15 * dt; P.x += clamp(tx - P.x, -step, step);
+  spr(P, 'x', LANES[P.lane], P.ground ? P.slide > 0 ? 21 : 26 : 22, 0.8, dt); if (S.cool <= 0 && S.t - (P.shotQ || -9) < 0.2) shoot(); // a lane change has weight: it pushes off, brakes and settles, less grip in the air or sliding
   if (!P.ground) {
     P.vy -= 19 * dt; P.y += P.vy * dt;
-    if (P.y <= 0) { P.y = 0; P.vy = 0; P.ground = true; P.jumps = 0; if (!puddleStep(P.x, 0, 1.4)) sfx('step', {vol:1, rate:0.82}); if (S.t - (P.jumpQ || -9) < 0.18) { P.jumpQ = -9; jump(true); } else if (S.t - P.slideQ < 0.7) startSlide(); P.slideQ = -9; }
+    if (P.y <= 0) { const k = clamp(-P.vy / 14, 0, 1.2); P.y = 0; P.vy = 0; BODY.vsq -= 1.9 * k; P.mo = Math.max(-0.1, P.mo - 0.04 * k); if (!REDUCED) { CAM.vy -= 2.6 * k * k; FX.trauma = Math.max(FX.trauma, 0.26 * k * k); } puffMist(2 + 5 * k, P.x, 0, 0.05, 0.35 + 0.35 * k, 2.2 * k, 0.4 * k); P.ground = true; P.jumps = 0; if (!puddleStep(P.x, 0, 1.4)) sfx('step', {vol:0.65 + 0.5 * k, rate:0.95 - 0.18 * k}); if (S.t - (P.jumpQ || -9) < 0.18) { P.jumpQ = -9; jump(true); } else if (S.t - P.slideQ < 0.7) startSlide(); P.slideQ = -9; }
   }
+  if (P.ground && P.slide > 0.1 && Math.random() < dt * 26) { burst('chip', 1, P.x + rnd(-0.2, 0.2), 0.04, 0.3, {v:[0, 1.1, -v * 0.35], sp:1, s:[0.006, 0.016], col:PLASTIC.pit, life:0.6}); if (Math.random() < 0.5) puffMist(1, P.x, 0, 0.4, 0.4, 0.9, 0.3); }
   if (P.ground && P.slide > 0 && S.t - (P.splashT || 0) > 0.09 && inPuddle(P.x, -0.4)) { P.splashT = S.t; footSplash(P.x, -0.4, 1.25, true); }
   else if (!RUN && P.ground && P.slide <= 0 && (P.stepT = (P.stepT || 0) + dt * S.speed / 11) > 0.3) { // built-in figure: alternate feet on a cadence
     P.stepT = 0; P.foot = -(P.foot || 1); if (inPuddle(P.x + P.foot * 0.12, 0)) footSplash(P.x + P.foot * 0.12, 0, 1); else sfx('step', {vol:0.85, pan:P.foot * 0.2}); }
@@ -2398,28 +2593,31 @@ function update(dt) {
   S.fr = (S.fr || 0) + 1; S.dz = dz;
   for (const e of ents) {
     if (e.type === 'zombie') {
+      if (e.rag) { e.dead += dt; e.z += dz; e.mesh.position.z = e.z; stepRag(e.rag, dt, dz, e.z > -4 && e.z < 4); continue; }
       if (e.dead > 0) { e.dead += dt; e.z += dz; e.mesh.position.z = e.z; const U = e.mesh.userData; if (U.mix) { if (U.act.Death) { play(e.mesh, 'Death', true); U.mix.update(dt); } else { const f = Math.min(1, e.dead * 3.2); U.model.rotation.x = -1.45 * f * f; U.mix.update(dt * Math.max(0, 1 - e.dead * 2.5)); } e.mesh.position.y = -Math.max(0, e.dead - 1.4) * 0.4; } else { e.mesh.rotation.x = Math.min(1.5, e.dead * 7); e.mesh.position.y = -e.dead * 0.2; } continue; }
       if (e.who && !e.said && e.z > -62) { e.said = true; toast('Zombie ' + WHO[e.who].name + ' ahead!'); }
       if (!(e.dead > 0) && e.z > -42 && e.z < 4 && (e.groanT = (e.groanT == null ? rnd(0.1, 2.2) : e.groanT) - dt) <= 0) e.groanT = groan(e) ? rnd(3, 6.5) : 0.4;
-      if (e.stun > 0) e.stun -= dt; else { const wait = e.fast ? dodgeScaffold(e, dt) : roam(e, dt, false); if (!wait) e.z += e.vs * dt; if (!e.fast) e.mesh.rotation.y = clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 0.5)), -0.9, 0.9); } if (e.fast && e.z < -6 && !((e.swerve = Math.max(0, (e.swerve || 0) - dt)) > 0)) { const sx = 2.6 * dt; e.x += clamp(P.x - e.x, -sx, sx); e.mesh.position.x = e.x; }
-      const U = e.mesh.userData; if (U.mix) { const run = e.fast || e.vs > 2.6, a = play(e.mesh, e.stun > 0 ? 'HitReact' : e.fast && U.act.Run_Arms ? 'Run_Arms' : run ? 'Run' : 'Walk'); if (a) a.timeScale = e.stun > 0 ? 1 : e.fast ? 1.25 : clamp(e.vs / (run ? 3.6 : 1.5), 0.7, 1.7); if (!U.act.HitReact) U.model.rotation.x = e.stun > 0 ? -0.32 * Math.min(1, e.stun * 4) : U.model.rotation.x * 0.8; U.mix.update(e.stun > 0 && !U.act.HitReact ? dt * 0.3 : dt); }
+      if (e.stun > 0) { e.stun -= dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-7 * dt); } else { const wait = e.fast ? dodgeScaffold(e, dt) : roam(e, dt, false); if (!wait) e.z += e.vs * dt; if (!e.fast) e.mesh.rotation.y = clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 0.5)), -0.9, 0.9); } if (e.fast && e.z < -6 && !((e.swerve = Math.max(0, (e.swerve || 0) - dt)) > 0)) { const sx = 2.6 * dt; e.x += clamp(P.x - e.x, -sx, sx); e.mesh.position.x = e.x; }
+      const U = e.mesh.userData; if (U.mix) { const run = e.fast || e.vs > 2.6, a = play(e.mesh, e.stun > 0 ? 'HitReact' : e.fast && U.act.Run_Arms ? 'Run_Arms' : run ? 'Run' : 'Walk'); if (a) a.timeScale = e.stun > 0 ? 1 : e.fast ? 1.25 : clamp(e.vs / (run ? 3.6 : 1.5), 0.7, 1.7); if (!U.act.HitReact) U.model.rotation.x = e.stun > 0 ? -0.32 * Math.min(1, e.stun * 4) : U.model.rotation.x * 0.8; trackHead(e, dt, e.stun > 0 && !U.act.HitReact ? dt * 0.3 : dt); }
       else { pose(e.mesh.userData.z, e.stun > 0 ? e.ph : S.t * (e.fast ? 14 : 3.8 * clamp(e.vs, 1.2, 4)) + e.ph); if (e.who) e.mesh.userData.z.rotation.x = e.stun > 0 ? 0.35 : 0; }
     } else if (e.type === 'coyote') {
       if (e.howled && !e.yip && !e.flee && e.z > -26) { e.yip = true; sfx('howl', {vol:1.3, pan:(e.x - P.x) / 6, rate:1.06}); } // again, close by
       if (!e.howled && e.z > -78) { e.howled = true; if (!sfx('howl', {vol:1.1, pan:(e.x - P.x) / 8})) { tone(500, 0.5, 'sine', 0.05, 900); setTimeout(() => tone(880, 0.7, 'sine', 0.04, 560), 380); } toast('Coyotes on the street!'); }
-      if (e.flee) { e.x += e.flee * 9 * dt; e.mesh.position.x = e.x; e.mesh.position.y = 0; e.mesh.rotation.y = Math.PI + Math.atan2(e.flee * 9, 0.6); if (Math.abs(e.x) > 9) e.gone = true; }
+      if (e.flee) { const t = e.ft = (e.ft || 0) + dt, go = clamp((t - 0.1) / 0.35, 0, 1), fv = e.flee * 9 * go; e.x += fv * dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-6 * dt); // knocked back and off its feet, then scrambles away
+        e.mesh.position.x = e.x; e.mesh.position.y = 0.3 * Math.sin(Math.PI * clamp(t / 0.28, 0, 1)); e.mesh.rotation.y = Math.PI + Math.atan2(e.flee * 9, 0.6) * go; e.mesh.rotation.z = -e.flee * 0.9 * Math.exp(-5 * t) * Math.sin(t * 13); if (Math.abs(e.x) > 9) e.gone = true; }
       else { const wait = roam(e, dt, true); if (!wait) e.z += e.vs * dt; e.mesh.rotation.y = Math.PI + clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 1)), -0.9, 0.9);
         if (e.hop) { e.hop = Math.max(0, e.hop - dt); e.mesh.position.y = Math.sin(Math.PI * (1 - e.hop / (e.hopDur || 0.5))) * (e.hopH || 1.1); if (!e.hop) e.mesh.position.y = 0; } }
       if (e.mesh.userData.mix) { const a = play(e.mesh, 'Run'); if (a) a.timeScale = clamp(e.vs / 6, 0.75, 1.6); e.mesh.userData.mix.update(dt); }
       else { const u = e.mesh.userData, ph = S.t * 17 + e.ph; u.legs[0].rotation.x = Math.sin(ph) * 0.95; u.legs[1].rotation.x = Math.sin(ph + 0.5) * 0.95; u.legs[2].rotation.x = Math.sin(ph + 2.6) * 0.95; u.legs[3].rotation.x = Math.sin(ph + 3.1) * 0.95; u.body.position.y = Math.abs(Math.sin(ph)) * 0.07; u.body.rotation.x = Math.sin(ph) * 0.06; }
     } else if (e.type === 'cyclist' && e.down) { // knocked down by a puck: the bike and rider tip over away from you, skid to a stop, the wheels freewheel down
       const t = e.down += dt, k = Math.min(1, t / 0.42), c = e.mesh.userData.cyc;
+      if (e.rag) stepRag(e.rag, dt, dz, e.z > -4 && e.z < 4);
       if (c && c.fall) { // the rider's Fall clip (rider.py) is thrown clear while the bike tips onto its left side on the clip's timing
         const kb = Math.min(1, t / c.fallTip); c.bike.rotation.z = 1.43 * kb * kb + (kb >= 1 ? Math.sin(Math.min(1, (t - c.fallTip) / 0.2) * Math.PI) * 0.05 : 0);
-        c.fall.time = Math.min(t, c.fall.getClip().duration);
+        if (!e.rag) c.fall.time = Math.min(t, c.fall.getClip().duration);
       } else e.mesh.rotation.x = -1.42 * k * k + (k >= 1 ? Math.sin(Math.min(1, (t - 0.42) / 0.25) * Math.PI) * 0.06 : 0);
       e.x += e.skid * dt; e.skid *= Math.exp(-5 * dt); e.mesh.position.x = e.x;
-      if (c) { const a = e.spin * dt; if (c.wf) c.wf.rotation.x -= a; if (c.wr) c.wr.rotation.x -= a * 0.7; e.spin *= Math.exp(-1.1 * dt); c.mix.update(0); }
+      if (c) { const a = e.spin * dt; if (c.wf) c.wf.rotation.x -= a; if (c.wr) c.wr.rotation.x -= a * 0.7; e.spin *= Math.exp(-1.1 * dt); if (!e.rag) c.mix.update(0); }
     } else if (e.type === 'cyclist') {
       if (!e.go && e.z > -34) { e.go = true; const tHit = Math.max(0.6, -e.z / v); e.vx = clamp(Math.abs(LANES[P.lane] - e.x) / tHit, 3.2, 10) * e.dir; if (!sfx('bell', {vol:0.5, pan:(e.x - P.x) / 7})) { tone(1700, 0.07, 'triangle', 0.05); setTimeout(() => tone(1700, 0.09, 'triangle', 0.05), 130); } }
       if (e.go && e.stopX === undefined) { const kc = clamp((S.dist - 600) / 2400, 0, 1); e.stopX = S.dist > 600 && Math.random() < 0.2 + 0.6 * kc ? LANES[Math.random() < 0.6 ? P.lane : Math.floor(Math.random() * 3)] : null; }
@@ -2437,43 +2635,47 @@ function update(dt) {
     } else if (e.type === 'tram') tramSound(e, v);
     else if (e.type === 'token') e.mesh.rotation.y += dt * 4;
     else if (e.type === 'puck' || e.type === 'coffee') { if (e.type === 'puck') puckTip(e); e.mesh.position.y = e.y + Math.sin(S.t * 4 + e.ph) * 0.12; e.mesh.rotation.y += dt * 2; }
-    e.z += dz; e.fr = S.fr; e.mesh.position.z = e.z;
+    if (e.fly) stepFly(e, dt); e.z += dz; e.fr = S.fr; e.mesh.position.z = e.z;
     if (e.hit) continue;
     const pad = e.type === 'scaffold' ? 0 : e.hint ? 0.12 : 0.4, half = e.len / 2 + pad + dz; // scaffolding only counts once the plank is overhead
+    nearMiss(e, ph, dt, half);
     if (e.hint && e.z > hintZ && e.z < -3 && !e.flee && (e.type === 'scaffold' || (e.type === 'cyclist' ? e.z > -38 && Math.abs(e.x) < 8 : Math.abs(e.x - LANES[P.lane]) < e.hw + 0.3))) { hintZ = e.z; hint = e.who ? 'Stun or dodge' : e.type === 'zombie' && S.pucks <= 0 ? 'Dodge' : e.hint; }
     if (e.z < -half || e.z > half || Math.abs(P.x - e.x) > e.hw + (e.hint ? 0.18 : 0.4) || P.y >= e.y1 || P.y + ph <= e.y0) continue;
-    if (e.type === 'token') { e.hit = e.gone = true; S.tokens++; if (!sfx('token', {vol:0.5, vary:0.08})) tone(1200, 0.07, 'square', 0.03, 1700); }
+    if (e.type === 'token') { e.hit = e.gone = true; S.tokens++; S.bonus += 5 * (COMBO.mult - 1); if (COMBO.n) COMBO.t = Math.min(COMBO.win, COMBO.t + 0.4); e.run = P.tokT && S.t - P.tokT < 0.6 ? P.tokN = Math.min(8, P.tokN + 1) : P.tokN = 0; P.tokT = S.t; burst('spark', 4, e.x, e.y, 0, {v:[0, 1.5, -v * 0.5], sp:1.6, s:[0.006, 0.011], col:[0xffd890], life:0.35}); if (!sfx('token', {vol:0.5, vary:0.015, rate:Math.pow(2, PENTA[P.tokN] / 12) * 0.92})) tone(1200, 0.07, 'square', 0.03, 1700); }
     else if (e.type === 'puck') { e.hit = e.gone = true; S.pucks = Math.min(9, S.pucks + PUCK_GET); if (e.tip && e.tip.visible) { tipCount(); S.tipFlash = S.t; } toast('+' + PUCK_GET + ' pucks! ' + (COARSE ? 'Tap' : 'F') + ' to shoot'); if (!sfx('puckGet', {vol:0.5})) tone(700, 0.1, 'square', 0.04, 1000); }
-    else if (e.type === 'coffee') { e.hit = e.gone = true; S.gap = Math.min(100, S.gap + 30); toast('Tim Hortons! +9 m lead'); P.inv = Math.max(P.inv, 0.4); if (!sfx('coffee', {vol:0.7})) tone(520, 0.25, 'triangle', 0.06, 1040); puff(P.x, 1, 0, 0xffb347, 10, 2.5); }
+    else if (e.type === 'coffee') { e.hit = e.gone = true; S.gap = Math.min(100, S.gap + 30); toast('Tim Hortons! +9 m lead'); P.inv = Math.max(P.inv, 0.4); if (!sfx('coffee', {vol:0.7})) tone(520, 0.25, 'triangle', 0.06, 1040); burst('drop', 12, P.x, 1, -0.2, {v:[0, 2, -v * 0.6], sp:2, s:[0.01, 0.028], col:[0x4a2a16, 0x6b3f20]}); puffMist(4, P.x, 1, 0, 0.5, 1.2, 0.35); FX.punch = 1; P.mo = 0.12; }
     else if (e.flee) continue;
-    else if (P.inv <= 0) { e.hit = true; hurt(e.type === 'zombie' ? 36 : e.type === 'tram' ? 30 : e.type === 'coyote' ? 22 : 26, e.type === 'zombie' || e.type === 'coyote'); }
+    else if (P.inv <= 0) { e.hit = true; hurt(e.type === 'zombie' ? 36 : e.type === 'tram' ? 30 : e.type === 'coyote' ? 22 : 26, e.type === 'zombie' || e.type === 'coyote', e, v); if (S.mode !== 'play') break; }
   }
+  function hitPuck(e, s, y, v, mass, fur) { // everything a puck strike throws off, from the puck's own momentum; near ones hit harder on screen
+    const near = clamp(1 + e.z / 45, 0.12, 1), sp = 46 + v, dx = clamp(e.x - s.x, -1, 1); impact(mass * (0.25 + 0.55 * near) * sp / 60, dx * 0.3, 0.012 + 0.06 * near * mass);
+    burst(fur ? 'chip' : 'drop', fur ? 8 : 16 + 10 * near, e.x, y, e.z + 0.2, {v:[dx * 2, 1.6, -sp * 0.1], sp:2.6, s:fur ? [0.008, 0.022] : [0.008, 0.026], col:fur ? [0xb09468, 0x8a7350] : e.type === 'cyclist' ? PLASTIC.cyclist : GORE});
+    burst('chip', 1, e.x, y, e.z + 0.3, {v:[rnd(-4, 4), 3.5, 6], sp:1, s:[0.075, 0.08], col:[0x0b0d12], life:1.8}); return near; } // the puck itself, glancing off
   for (const s of shots) {
     s.z -= 46 * dt; s.m.position.z = s.z;
     for (const e of ents) if (e.type === 'zombie' && !e.dead && !s.gone && Math.abs(e.x - s.x) < 0.85 && s.z < e.z + 0.8 && s.z > e.z - 2) {
-      if (e.who) { e.stun = 1.6; s.gone = true; toast('Zombie ' + WHO[e.who].name + ' is only stunned!'); puff(e.x, 1.3, e.z, 0xc8d0a0, 6, 2); if (sfx('thwack', {vol:0.8})) groan(e, 1.3); else tone(240, 0.15, 'square', 0.05, 120); }
-      else { e.dead = 0.001; e.hit = true; s.gone = true; S.kills++; puff(e.x, 1.2, e.z, 0x8fbf6a, 12, 3); if (sfx('thwack', {vol:0.9})) { SND.groans = Math.max(0, SND.groans - 1); groan(e, 1.4); } else tone(180, 0.2, 'sawtooth', 0.07, 60); }
+      if (e.who) { e.stun = 1.6; s.gone = true; e.kz = -0.11 * (46 + v); const k = hitPuck(e, s, 1.3, v, 0.4); style('Stunned', 8, 0, k); toast('Zombie ' + WHO[e.who].name + ' is only stunned!'); if (sfx('thwack', {vol:0.8})) groan(e, 1.3); else tone(240, 0.15, 'square', 0.05, 120); }
+      else { e.dead = 0.001; e.hit = true; s.gone = true; S.kills++; const at = pick([1, 1, 2, 3, 6, 0]), k = hitPuck(e, s, at === 2 ? 1.65 : at ? 1.3 : 0.95, v, 0.7), J = 0.115 * (46 + v + (e.vs || 0)); // the push: the puck's speed over the road plus the zombie's own
+        if (e.mesh.userData.model && rags.size < 14) { let live = 0; for (const o of ents) if (o.rag && !o.rag.asleep) live++; if (live < (q.level ? 2 : 5)) e.rag = ragdoll(e.mesh.userData.model, [0, 0, e.vs || 0], [clamp(e.x - s.x, -0.4, 0.4) * 3 + rnd(-1.6, 1.6), rnd(1.6, 3), -J * rnd(0.85, 1.15)], at); }
+        style(e.z > -9 ? 'Point blank' : e.z < -45 ? 'Long shot' : at === 2 ? 'Headshot' : pick(['Zombie down', 'Dropped', 'Slapshot']), e.z > -9 || e.z < -45 ? 40 : 25, 25, k); if (sfx('thwack', {vol:0.9})) { SND.groans = Math.max(0, SND.groans - 1); groan(e, 1.4); } else tone(180, 0.2, 'sawtooth', 0.07, 60); }
     }
-    for (const e of ents) if (e.type === 'coyote' && !e.flee && !s.gone && Math.abs(e.x - s.x) < 0.8 && s.z < e.z + 0.9 && s.z > e.z - 2.2) { e.flee = e.x >= 0 ? 1 : -1; e.hit = true; s.gone = true; puff(e.x, 0.6, e.z, 0xc4b494, 6, 2); const cp = (e.x - P.x) / 7; if (sfx('yelp', {vol:1.2, pan:cp, vary:0.1})) { sfx('thwack', {vol:0.8, pan:cp}); sfx('yelp', {vol:0.8, pan:cp, rate:1.12, delay:0.3}); } else tone(900, 0.18, 'sawtooth', 0.05, 1500); }
+    for (const e of ents) if (e.type === 'coyote' && !e.flee && !s.gone && Math.abs(e.x - s.x) < 0.8 && s.z < e.z + 0.9 && s.z > e.z - 2.2) { e.flee = e.x >= 0 ? 1 : -1; e.hit = true; s.gone = true; e.kz = -0.09 * (46 + v); style('Coyote off', 15, 0, hitPuck(e, s, 0.6, v, 0.35, true)); const cp = (e.x - P.x) / 7; if (sfx('yelp', {vol:1.2, pan:cp, vary:0.1})) { sfx('thwack', {vol:0.8, pan:cp}); sfx('yelp', {vol:0.8, pan:cp, rate:1.12, delay:0.3}); } else tone(900, 0.18, 'sawtooth', 0.05, 1500); }
     for (const e of ents) if (e.type === 'cyclist' && !e.down && !s.gone && Math.abs(e.x) < 9 && Math.abs(e.x - s.x) < 1 && s.z < e.z + 0.7 && s.z > e.z - 2.2) { // a puck knocks a cyclist off the bike
       e.down = 0.001; e.flee = true; e.hit = true; s.gone = true; S.bumps = (S.bumps || 0) + 1; const c = e.mesh.userData.cyc;
       if (c && c.fall) { c.lean.rotation.z = 0; if (c.ride) c.ride.setEffectiveWeight(0); if (c.stop) c.stop.setEffectiveWeight(0); c.fall.reset(); c.fall.play(); c.fall.paused = false; c.fall.timeScale = 0; c.fall.setEffectiveWeight(1); c.fall.time = 0; } e.skid = (e.go && !(e.stopT > 0) ? e.vx * 0.35 : 0); e.spin = e.go && !(e.stopT > 0) ? Math.abs(e.vx) / CYC_WR : 4;
-      puff(e.x, 0.9, e.z, 0xb8bcc4, 8, 2.4); if (!sfx('crash', {vol:0.8, pan:(e.x - P.x) / 7})) { tone(1700, 0.05, 'triangle', 0.05); tone(150, 0.22, 'square', 0.06, 70); } toast('Cyclist down! +' + BUMP_PTS); }
+      { const k = hitPuck(e, s, 1, v, 0.75), ride = e.go && !(e.stopT > 0) ? e.vx : 0; if (c && c.fall) { let r = null; e.mesh.traverse(o => { if (!r && o.name === 'Bip01_Pelvis') r = o.parent; }); if (r) e.rag = ragdoll(r, [ride, 0, 0], [rnd(-0.8, 0.8), rnd(1.4, 2.4), -0.085 * (46 + v)], pick([1, 3, 6])); }
+        burst('spark', 10, e.x, 0.3, e.z, {v:[ride * 0.5, 1, -2], sp:2.6, s:[0.008, 0.014], col:[0xffc070], life:0.4}); style('Off the bike', BUMP_PTS, BUMP_PTS, k); } if (!sfx('crash', {vol:0.8, pan:(e.x - P.x) / 7})) { tone(1700, 0.05, 'triangle', 0.05); tone(150, 0.22, 'square', 0.06, 70); } toast('Cyclist down! +' + BUMP_PTS); }
     if (s.z < -110) s.gone = true; if (s.gone) scene.remove(s.m);
   }
   shots = shots.filter(s => !s.gone);
-  ents = ents.filter(e => { const out = e.gone || e.z - e.len / 2 > 12 || e.dead > 1.2; if (out) drop(e); return !out; });
-  stepParts(dt);
+  ents = ents.filter(e => { const out = e.gone || e.z - e.len / 2 > 12 || (e.dead > 1.2 && !e.rag); if (out) drop(e); return !out; });
+  stepFx(dt, dz);
   { let hv = hint && !SEEN.has('h:' + hint) ? hint : null; S.hintOn = hv && hv === S.hintPrev ? (S.hintOn || 0) + dt : 0; if (hv && S.hintOn > 2.5) { seenOnce('h:' + hv); hv = null; }
     if (S.hintPrev && S.hintPrev !== hv) seenOnce('h:' + S.hintPrev); S.hintPrev = hv; S.hint = hv; } // a tip shows until that obstacle has passed, once
 }
-function stepParts(dt) {
-  for (const p of parts) { p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.vy -= 12 * dt; p.life -= dt; if (p.life <= 0) scene.remove(p.m); }
-  parts = parts.filter(p => p.life > 0);
-}
 
 /* ---------- render ---------- */
-const fogCol = new T.Color(), camX = {v:0}, BLINK_ON = C(0xffb347, 5), BLINK_OFF = C(0x6b4a1c);
+const fogCol = new T.Color(), BLINK_ON = C(0xffb347, 5), BLINK_OFF = C(0x6b4a1c);
 const hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 const puckEls = []; for (let k = 0; k < 9; k++) { const s = document.createElement('s'); $('hPucks').appendChild(s); puckEls.push(s); }
@@ -2494,7 +2696,7 @@ function render() {
 
   const playing = S.mode !== 'title';
   player.position.set(P.x, P.y, 0);
-  const now = performance.now(), rdt = S.mode === 'paused' ? 0 : Math.min(0.05, (now - (render.last || now)) / 1000); render.last = now;
+  const now = performance.now(), real = S.mode === 'paused' ? 0 : Math.min(0.05, (now - (render.last || now)) / 1000), rdt = real * FX.ts; render.last = now; driveBody(rdt);
   player.visible = !(P.inv > 0 && Math.floor(S.t * 18) % 2) && !(S.mode === 'dying' && S.dying > (RUN ? 9 : 0.7));
   if (RUN) { driveRunner(rdt); if (S.mode === 'play' && rdt > 0) footStrikes(rdt); } else pose(player, P.phase, {slide:P.slide > 0, air:!P.ground, shot:P.shotT > 0 ? 1 - P.shotT / SHOT_T : -1});
   blob.position.x = P.x; blob.scale.setScalar(clamp(1 - P.y * 0.25, 0.4, 1));
@@ -2503,10 +2705,7 @@ function render() {
   if (S.mode === 'dying') hz = lerp(hz, -0.4, clamp(S.dying / 0.7, 0, 1));
   for (let k = 0; k < horde.length; k++) { const z = horde[k]; z.visible = playing; z.position.set(clamp(P.x * 0.5 + z.userData.ox, -4.4, 4.4), 0, hz + z.userData.oz); if (z.userData.mix) z.userData.mix.update(rdt * (S.speed / 11)); else pose(z, S.t * 11 + k * 1.7); }
 
-  camX.v = lerp(camX.v, P.x * (camera.aspect < 1 ? 0.8 : 0.55), 0.12);
-  const sh = S.shake > 0 ? S.shake * 0.6 : 0;
-  camera.position.set(camX.v + rnd(-sh, sh), 4.5 + rnd(-sh, sh), 8.6);
-  camera.lookAt(camX.v, 1.5, -7);
+  driveCamera(real);
   if (window.__cam) { camera.position.set(window.__cam[0], window.__cam[1], window.__cam[2]); camera.lookAt(window.__cam[3], window.__cam[4], window.__cam[5]); }
   roadU.uTime.value = S.t; renderReflection();
   if (composer) { finalPass.uniforms.uTime.value = S.t % 60; finalPass.uniforms.uDanger.value = S.mode !== 'title' && S.gap < 40 ? (1 - S.gap / 40) * (0.7 + 0.3 * Math.sin(S.t * 8)) : 0; composer.render(); }
@@ -2521,6 +2720,8 @@ function render() {
   setText('hEnter', 'Now entering ' + dd.name); $('hEnter').style.opacity = S.banner > 0 ? 1 : 0;
   setText('hGap', Math.round(S.gap * 0.3) + ' m');
   const bw = Math.round(S.gap) + '%'; if (hudCache.bar !== bw) { hudCache.bar = bw; $('hBar').style.width = bw; }
+  { const m = COMBO.mult, on = m > 1; if (hudCache.mult !== m) { hudCache.mult = m; const el = $('hCombo'); el.classList.toggle('on', on); if (on) { $('hMult').textContent = '×' + m; el.style.setProperty('--m', m); el.style.setProperty('--c', ['', '', '#ece7da', '#ffd08a', '#ffb347', '#ff7a4a'][m]); } }
+    if (on) $('hFuse').style.transform = 'scaleX(' + clamp(COMBO.t / COMBO.win, 0, 1).toFixed(3) + ')'; }
   const low = S.gap < 40; if (hudCache.low !== low) { hudCache.low = low; $('hLead').classList.toggle('low', low); }
   if (hudCache.pucks !== S.pucks) { hudCache.pucks = S.pucks; puckEls.forEach((el, k) => el.classList.toggle('on', k < S.pucks)); }
   if (S.mode === 'play') { const h = S.t - (S.toastT || -9) < 1.8 ? S.toast : (S.hint || ''); if (hudCache.hint !== h) { hudCache.hint = h; $('hHint').hidden = !h; $('hHint').textContent = h; } }
@@ -2533,7 +2734,8 @@ function frame(ts) {
   const raw = Math.max(0, (ts - last) / 1000), dt = Math.min(0.033, raw); last = ts;
   // step the detail down if this device cannot hold a smooth frame rate
   if (S.mode === 'play' && raw < 0.5) { q.t += raw; q.n++; if (q.n >= 90) { if (q.t / q.n > 1 / 30 && q.level < 3) { q.level++; if (q.level === 1) { moonLight.castShadow = false; lamps[0].castShadow = false; pxCap = 1; reflEvery = 2; reflDiv = 4; resize(); } else if (q.level === 2) { if (bloom) bloom.enabled = false; roadU.uReflOn.value = 0; } else lampsOn = false; } q.t = 0; q.n = 0; } }
-  update(dt); audioTick(); render(); requestAnimationFrame(frame);
+  FX.q = [1, 0.6, 0.35, 0.2][q.level] * (COARSE ? 0.7 : 1); mistPts.material.uniforms.uPx.value = cv.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  update(dt * timeScale(dt)); audioTick(); render(); requestAnimationFrame(frame);
 }
 const PLAYER = {name:''};
 function begin() {
@@ -2589,7 +2791,7 @@ $('mute').addEventListener('click', e => { S.muted = !S.muted; if (out) out.gain
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') togglePause(); });
 
 // test hook: lets an automated check read state and jump ahead
-window.__hogtown = {S, P, sfx, vents: () => vents, snd: () => ({bufs:Object.keys(SND.buf), plays:SND.n, ctx:ac && ac.state, amb:SND.amb && +SND.amb.gain.value.toFixed(2), horde:SND.horde && +SND.horde.gain.value.toFixed(2), drone:SND.drone && +SND.drone.gain.value.toFixed(2), drums:SND.drums && +SND.drums.gain.value.toFixed(2)}), inPuddle, add, splash:(x, z, k, sl) => footSplash(x, z, k || 1, sl), drops:() => drops.length, splashes:() => footSplash.n || 0, crowns:() => crowns.map(c => [c.m.visible, +c.t.toFixed(3), c.m.position.toArray().map(v => +v.toFixed(2)), +c.m.material.uniforms.uR.value.toFixed(3), +c.m.material.uniforms.uH.value.toFixed(3)]), rip:ripU, refl:roadU.uReflOn, slide, jump, blockerAt, roam, shoot, runner: () => !!RUN, rig: () => RUN, horde, models: () => Object.keys(MODELS).concat(EZT ? ["trees"] : []).concat(RUN ? ["runner"] : []), kerb: () => ({clutter:clutter.filter(q => q.g.visible).length, props:props.filter(q => q.g.visible).length, reach:buildings.map(b => +(b.reach || 0).toFixed(2))}), info: () => { const i = renderer.info.render; return {calls:i.calls, tris:i.triangles}; }, treeProps: () => props.filter(q => { let f = false; q.g.traverse(o => { if (o.material === leafMat) f = true; }); return f; }).map(q => [q.g.position.x, q.g.position.z, q.g.visible]), ents: () => ents, reskin: () => { buildings.forEach(skin); inters.forEach(setInter); }};
+window.__hogtown = {S, P, layers: () => ({pulse:SND.pulse && +SND.pulse.gain.value.toFixed(2), hats:SND.hats && +SND.hats.gain.value.toFixed(2), wind:SND.wind && +SND.wind.gain.value.toFixed(3), lowpass:musLp && Math.round(musLp.frequency.value)}), FX, CAM, BODY, COMBO, PX, q, mist, impact, style, sfx, vents: () => vents, snd: () => ({bufs:Object.keys(SND.buf), plays:SND.n, ctx:ac && ac.state, amb:SND.amb && +SND.amb.gain.value.toFixed(2), horde:SND.horde && +SND.horde.gain.value.toFixed(2), drone:SND.drone && +SND.drone.gain.value.toFixed(2), drums:SND.drums && +SND.drums.gain.value.toFixed(2)}), inPuddle, add, splash:(x, z, k, sl) => footSplash(x, z, k || 1, sl), drops:() => drops.length, splashes:() => footSplash.n || 0, crowns:() => crowns.map(c => [c.m.visible, +c.t.toFixed(3), c.m.position.toArray().map(v => +v.toFixed(2)), +c.m.material.uniforms.uR.value.toFixed(3), +c.m.material.uniforms.uH.value.toFixed(3)]), rip:ripU, refl:roadU.uReflOn, slide, jump, blockerAt, roam, shoot, runner: () => !!RUN, rig: () => RUN, horde, models: () => Object.keys(MODELS).concat(EZT ? ["trees"] : []).concat(RUN ? ["runner"] : []), kerb: () => ({clutter:clutter.filter(q => q.g.visible).length, props:props.filter(q => q.g.visible).length, reach:buildings.map(b => +(b.reach || 0).toFixed(2))}), info: () => { const i = renderer.info.render; return {calls:i.calls, tris:i.triangles}; }, treeProps: () => props.filter(q => { let f = false; q.g.traverse(o => { if (o.material === leafMat) f = true; }); return f; }).map(q => [q.g.position.x, q.g.position.z, q.g.visible]), ents: () => ents, reskin: () => { buildings.forEach(skin); inters.forEach(setInter); }};
 
 resize(); for (const b of buildings) skin(b);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const k in signTex) delete signTex[k]; for (const k in storeTex) delete storeTex[k]; makeBoards(); buildings.forEach(skin); inters.forEach(setInter); });
