@@ -2165,14 +2165,39 @@ function toast(msg) { if (seenOnce('t:' + msg)) { S.toast = msg; S.toastT = S.t;
 const rz = o => o.z - (o.fr === S.fr ? S.dz : 0); // where o stood at the start of this frame, whichever of us the loop moved first
 const laneX = l => l < 0 ? -5.9 : l > 2 ? 5.9 : LANES[l]; // -1 and 3 are the gutters by the kerb, for going round a jam
 function blockerAt(x, e, ahead, leapLow) { const reach = ahead + (e.len || 0) / 2, m = Math.max(0.45, e.hw || 0), back = e.drive ? e.len / 2 + 0.3 : 1.4; // a car is clear only once its tail is past
-  return ents.find(o => o !== e && !o.gone && !(o.dead > 0) && !o.flee && (SOLID[o.type] || PICKUP[o.type]) && !(leapLow && SOLID[o.type] === 2) && Math.abs(o.x - x) < o.hw + m && rz(o) - e.z > -back - o.len / 2 && rz(o) - e.z < reach + o.len / 2); }
+  return ents.find(o => o !== e && !o.gone && !(o.dead > 0) && !o.flee && (SOLID[o.type] || PICKUP[o.type]) && !(e.type === 'zombie' && zombieCan(e, o, x)) && !(leapLow && SOLID[o.type] === 2) && Math.abs(o.x - x) < o.hw + m && rz(o) - e.z > -back - o.len / 2 && rz(o) - e.z < reach + o.len / 2); }
 const laneBlocked = (l, e, ahead, leapLow) => !!blockerAt(laneX(l), e, ahead, leapLow);
+// zombies go over things, not round them: a jump over cones, bins, barriers, pits and parked cars or wrecks, a crouch under scaffolding (1.09 m of headroom; the posts stand outside 4.2 m). Streetcars and moving cars they still go round
+const leapable = o => SOLID[o.type] === 2 || (o.type === 'car' && !o.drive);
+function zombieCan(e, o, x) { return o.type === 'scaffold' ? Math.abs(x) < 4.1 : leapable(o) && e.noLeap !== o && rz(o) - e.z - o.len / 2 > 0.3; }
+function zombieLeap(e, dt) { // true while in the air
+  if (!e.leap) {
+    for (const o of ents) { if (o.gone || o.fly || !leapable(o) || e.noLeap === o || Math.abs(o.x - e.x) > o.hw + 0.4) continue;
+      const big = o.type === 'car', mid = rz(o) - e.z, d = mid - o.len / 2; if (d <= 0 || d > (big ? 1.2 : 0.55) + e.vs * 0.12) continue;
+      const land = e.z + 2 * mid, bad = q => q !== e && q !== o && !q.gone && !(q.dead > 0) && !q.flee && (SOLID[q.type] || PICKUP[q.type]) && Math.abs(q.x - e.x) < q.hw + 0.4 && (q.type === 'scaffold' ? rz(q) > e.z - 1 && rz(q) < land + 2 : rz(q) + q.len / 2 > e.z + mid && rz(q) - q.len / 2 < land + (q.vs ? 1.6 : 0.9));
+      if (land > (big ? -7 : -2.5) && e.z < 3 || ents.some(bad)) { e.noLeap = o; continue; } // no room to come down, or it would come down on the runner: go round or wait, as before
+      const h = (o.y1 > 0.2 ? o.y1 : 0.2) + (big ? 0.55 : 0.25), t = 2 * Math.sqrt(2 * h / 11) * rnd(0.95, 1.05), v = Math.max(e.vs, 2 * mid / t); e.leap = {t:0, T:2 * mid / v, h, v}; e.lv = 0;
+      if (e.z > -45) sfx('grunt', {vol:0.45 / (1 - e.z * 0.05), rate:0.72, pan:(e.x - P.x) / 7}); break; }
+    if (!e.leap) return false; }
+  const L = e.leap; L.t += dt; const u = Math.min(1, L.t / L.T); e.z += L.v * dt; e.hopY = 4 * L.h * u * (1 - u);
+  if (u >= 1) { e.leap = null; e.hopY = 0; if (e.z > -45) { sfx('step', {vol:0.6 / (1 - e.z * 0.04), rate:0.7, pan:(e.x - P.x) / 7}); puffMist(2, e.x, 0, e.z, 0.4, 1.2, 0.3); } }
+  return true; }
+function zombieDuck(e, dt) { // bends before the first plank and stays down until the last one is behind it
+  let to = 0; if (!e.leap && Math.abs(e.x) < 4.6) for (const o of ents) if (o.type === 'scaffold' && !o.gone) { const d = rz(o) - e.z; if (d < 1.5 + e.vs * 0.3 && d > -1.7) to = 1; }
+  e.duck = clamp((e.duck || 0) + clamp(to - (e.duck || 0), -dt * 3.5, dt * (4 + e.vs * 0.4)), 0, 1); e.y0 = e.hopY || 0; e.y1 = e.y0 + 1.8 - 0.75 * e.duck; e.mesh.position.y = e.y0; }
+function zombieBend(e, dt) { // the crouch and the tuck in the air, laid over whatever clip is playing. Hips drop by exactly what the bent knees give up, so the feet stay on the road
+  const U = e.mesh.userData, d = e.duck * e.duck * (3 - 2 * e.duck), L = e.leap, tuck = L ? Math.sin(Math.PI * Math.min(1, L.t / L.T)) * Math.min(1, L.h) : 0;
+  if (U.bend === undefined) { U.bend = null; const by = {}; if (U.model) U.model.traverse(o => { by[o.name] = o; }); const n = ['Spine1', 'Neck', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Thigh', 'R_Calf', 'R_Foot', 'L_UpperArm', 'R_UpperArm'].map(k => by['Bip01_' + k]); if (n.every(Boolean)) { U.bend = n; U.modelY = U.model.position.y; } }
+  if (U.bend) { const B = U.bend, a = Math.acos(1 - 0.52 * d), ry = e.mesh.rotation.y, ax = _bx.set(Math.cos(ry), 0, -Math.sin(ry)); U.model.position.y = U.modelY - 0.45 * d; if (!d && !tuck) return;
+    twist(B[0], ax, 1.3 * d + 0.6 * tuck); twist(B[1], ax, -0.55 * d - 0.35 * tuck); for (const [i, k] of [[2, 1], [5, 0.6]]) { twist(B[i], ax, -a - 1.25 * k * tuck); twist(B[i + 1], ax, 2 * a + 1.7 * k * tuck); twist(B[i + 2], ax, -a); } for (const i of [8, 9]) twist(B[i], ax, -0.8 * d - 1.1 * tuck); }
+  else if (U.z) { const u = U.z.userData, a = 1.05 * d; u.body.position.y -= 0.42 * d; u.spine.rotation.x -= 1.0 * d + 0.2 * tuck; u.head.rotation.x += 0.45 * d; for (const [l, k] of [[u.legL, 1], [u.legR, 0.6]]) { l.rotation.x += a + 1.1 * k * tuck; l.userData.k.rotation.x -= 2 * a + 1.4 * k * tuck; l.userData.f.rotation.x += a; } } }
+const _bx = new T.Vector3();
 function dodgeScaffold(e, dt) { // a lunging zombie swerves out round the posts; true while it must hold
-  const o = ents.find(o => o.type === 'scaffold' && !o.gone && rz(o) - e.z > 0.1 && rz(o) - e.z < 5); if (!o || Math.abs(e.x) >= o.hw + 0.55) return false;
+  const o = ents.find(o => o.type === 'scaffold' && !o.gone && rz(o) - e.z > 0.1 && rz(o) - e.z < 5); if (!o || Math.abs(e.x) < 4.1 || Math.abs(e.x) >= o.hw + 0.55) return false;
   const gx = (e.x < 0 ? -1 : 1) * 5.9; e.x += clamp(gx - e.x, -7 * dt, 7 * dt); e.mesh.position.x = e.x; e.swerve = 0.4; return rz(o) - e.z < 1.3; }
 function dodgeThings(e, dt) { // a lunging zombie runs round pickups, cars and barriers; true while it must hold. Close to the runner it stops short rather than swerve
   const reach = Math.max(5, e.vs * 0.6); let hold = false;
-  for (const o of ents) { if (o === e || o.gone || o.dead > 0 || o.flee || o.type === 'scaffold' || o.type === 'zombie' || o.type === 'cyclist' || !(PICKUP[o.type] || SOLID[o.type])) continue;
+  for (const o of ents) { if (o === e || o.gone || o.dead > 0 || o.flee || o.type === 'scaffold' || o.type === 'zombie' || o.type === 'cyclist' || !(PICKUP[o.type] || SOLID[o.type]) || zombieCan(e, o, e.x)) continue;
     const c = PICKUP[o.type] ? 1.05 : o.hw + 0.4, half = PICKUP[o.type] ? 0.2 : o.len / 2, d = rz(o) - e.z - half, dx = e.x - o.x; if (d < -1.2 - 2 * half || d > reach || Math.abs(dx) > c + 0.65) continue;
     e.swerve = Math.max(e.swerve || 0, 0.12); if (Math.abs(dx) >= c) continue; // clear of it: just don't cut back in yet
     if (e.z < -7) { const at = sd => o.x + sd * (c + 0.05), ok = sd => Math.abs(at(sd)) < 5.9 && !ents.some(q => q !== e && q !== o && !q.gone && !(q.dead > 0) && q.type !== 'zombie' && q.type !== 'scaffold' && (SOLID[q.type] || PICKUP[q.type]) && Math.abs(q.x - at(sd)) < (PICKUP[q.type] ? 1 : q.hw + 0.35) && Math.abs(rz(q) - rz(o)) < (q.len + o.len) / 2 + 1);
@@ -2356,8 +2381,8 @@ function driveBody(dt) { // the runner leans into a turn, pitches with accelerat
   player.rotation.set(BODY.pitch, BODY.yaw, BODY.lean, 'YXZ'); const q = clamp(BODY.sq, -0.09, 0.06); player.scale.set(1 - q * 0.4, 1 + q, 1 - q * 0.4); }
 function bodyBones() { const L = RUN.proc; twist(L[0].b, Z_AX, BODY.flinch * 0.5); twist(L[0].b, Y_AX, BODY.look * 0.45 - BODY.yaw * 0.4); twist(L[1].b, Y_AX, BODY.look * 0.55); twist(L[2].b, Y_AX, BODY.look * 0.55 - BODY.yaw * 0.3); twist(L[2].b, Z_AX, -BODY.lean * 0.7 + BODY.flinch * 0.4); }
 function trackHead(e, dt, udt) { // zombies turn their heads to you as they come
-  const U = e.mesh.userData; if (U.head === undefined) { U.head = null; U.model.traverse(o => { if (o.name === 'Bip01_Head') U.head = [{b:o}]; }); U.hy = 0; }
-  if (!U.head) { U.mix.update(udt); return; } clean(U.head); U.mix.update(udt); keep(U.head); if (e.z < -45) return;
+  const U = e.mesh.userData; if (U.head === undefined) { U.head = null; U.model.traverse(o => { if (o.name === 'Bip01_Head') U.head = [{b:o}]; }); if (U.head) U.model.traverse(o => { if (/^Bip01_(Spine1|Neck|[LR]_(Thigh|Calf|Foot|UpperArm))$/.test(o.name)) U.head.push({b:o}); }); U.hy = 0; }
+  if (!U.head) { U.mix.update(udt); return; } clean(U.head); U.mix.update(udt); keep(U.head); zombieBend(e, dt); if (e.z < -45) return;
   U.hy = lerp(U.hy, e.z < 0.5 && !(e.stun > 0) ? clamp(Math.atan2(P.x - e.x, Math.max(1, -e.z)) - e.mesh.rotation.y, -1, 1) : 0, Math.min(1, dt * 6)); twist(U.head[0].b, Y_AX, U.hy); twist(U.head[0].b, Z_AX, 0.16 * Math.sin(S.t * 1.7 + e.ph)); }
 
 /* combo: late dodges, late jumps, slides, hits. The later you leave it the more it pays; links in a row raise the multiplier, one hit loses it */
@@ -2607,10 +2632,10 @@ function update(dt) {
       if (e.dead > 0) { e.dead += dt; e.z += dz; e.mesh.position.z = e.z; const U = e.mesh.userData; if (U.mix) { if (U.act.Death) { play(e.mesh, 'Death', true); U.mix.update(dt); } else { const f = Math.min(1, e.dead * 3.2); U.model.rotation.x = -1.45 * f * f; U.mix.update(dt * Math.max(0, 1 - e.dead * 2.5)); } e.mesh.position.y = -Math.max(0, e.dead - 1.4) * 0.4; } else { e.mesh.rotation.x = Math.min(1.5, e.dead * 7); e.mesh.position.y = -e.dead * 0.2; } continue; }
       if (e.who && !e.said && e.z > -62) { e.said = true; toast('Zombie ' + WHO[e.who].name + ' ahead!'); }
       if (!(e.dead > 0) && e.z > -42 && e.z < 4 && (e.groanT = (e.groanT == null ? rnd(0.1, 2.2) : e.groanT) - dt) <= 0) e.groanT = groan(e) ? rnd(3, 6.5) : 0.4;
-      if (e.stun > 0) { e.stun -= dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-7 * dt); } else { const wait = e.fast ? dodgeScaffold(e, dt) || dodgeThings(e, dt) : roam(e, dt, false); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += e.vs * dt; if (!e.fast) e.mesh.rotation.y = clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 0.5)), -0.9, 0.9); } if (e.fast && e.z < -6 && !((e.swerve = Math.max(0, (e.swerve || 0) - dt)) > 0)) { const sx = 2.6 * dt; e.x += clamp(P.x - e.x, -sx, sx); e.mesh.position.x = e.x; }
-      const U = e.mesh.userData; if (U.mix) { const run = e.fast || e.vs > 2.6, a = play(e.mesh, e.stun > 0 ? 'HitReact' : e.fast && U.act.Run_Arms ? 'Run_Arms' : run ? 'Run' : 'Walk'); if (a) a.timeScale = e.stun > 0 ? 1 : e.fast ? 1.25 : clamp(e.vs / (run ? 3.6 : 1.5), 0.7, 1.7); if (a && e.held > 0.05 && !(e.stun > 0)) a.timeScale *= 1 - 0.7 * e.held; // held up: shuffles instead of sprinting on the spot
+      if (e.stun > 0) { e.stun -= dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-7 * dt); } else if (zombieLeap(e, dt)) e.held = 0; else { const wait = e.fast ? dodgeScaffold(e, dt) || dodgeThings(e, dt) : roam(e, dt, false); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += e.vs * dt; if (!e.fast) e.mesh.rotation.y = clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 0.5)), -0.9, 0.9); } if (e.fast && e.z < -6 && !e.leap && !((e.swerve = Math.max(0, (e.swerve || 0) - dt)) > 0)) { const sx = 2.6 * dt; e.x += clamp(P.x - e.x, -sx, sx); e.mesh.position.x = e.x; }
+      zombieDuck(e, dt); const U = e.mesh.userData; if (U.mix) { const run = e.fast || e.vs > 2.6, a = play(e.mesh, e.stun > 0 ? 'HitReact' : e.fast && U.act.Run_Arms ? 'Run_Arms' : run ? 'Run' : 'Walk'); if (a) a.timeScale = e.stun > 0 ? 1 : e.fast ? 1.25 : clamp(e.vs / (run ? 3.6 : 1.5), 0.7, 1.7); if (a && e.held > 0.05 && !(e.stun > 0)) a.timeScale *= 1 - 0.7 * e.held; if (a && e.leap) a.timeScale *= 0.35; // held up: shuffles instead of sprinting on the spot
         if (!U.act.HitReact) U.model.rotation.x = e.stun > 0 ? -0.32 * Math.min(1, e.stun * 4) : U.model.rotation.x * 0.8; trackHead(e, dt, e.stun > 0 && !U.act.HitReact ? dt * 0.3 : dt); }
-      else { pose(e.mesh.userData.z, e.stun > 0 ? e.ph : S.t * (e.fast ? 14 : 3.8 * clamp(e.vs, 1.2, 4)) + e.ph); if (e.who) e.mesh.userData.z.rotation.x = e.stun > 0 ? 0.35 : 0; }
+      else { pose(e.mesh.userData.z, e.stun > 0 ? e.ph : S.t * (e.fast ? 14 : 3.8 * clamp(e.vs, 1.2, 4)) + e.ph); if (e.who) e.mesh.userData.z.rotation.x = e.stun > 0 ? 0.35 : 0; if (e.duck || e.leap) zombieBend(e, dt); }
     } else if (e.type === 'coyote') {
       if (e.howled && !e.yip && !e.flee && e.z > -26) { e.yip = true; sfx('howl', {vol:1.3, pan:(e.x - P.x) / 6, rate:1.06}); } // again, close by
       if (!e.howled && e.z > -78) { e.howled = true; if (!sfx('howl', {vol:1.1, pan:(e.x - P.x) / 8})) { tone(500, 0.5, 'sine', 0.05, 900); setTimeout(() => tone(880, 0.7, 'sine', 0.04, 560), 380); } toast('Coyotes on the street!'); }
@@ -2666,7 +2691,7 @@ function update(dt) {
     s.z -= 46 * dt; s.m.position.z = s.z;
     for (const e of ents) if (e.type === 'zombie' && !e.dead && !s.gone && Math.abs(e.x - s.x) < 0.85 && s.z < e.z + 0.8 && s.z > e.z - 2) {
       if (e.who) { e.stun = 1.6; s.gone = true; e.kz = -0.11 * (46 + v); const k = hitPuck(e, s, 1.3, v, 0.4); style('Stunned', 8, 0, k); toast('Zombie ' + WHO[e.who].name + ' is only stunned!'); if (sfx('thwack', {vol:0.8})) groan(e, 1.3); else tone(240, 0.15, 'square', 0.05, 120); }
-      else { e.dead = 0.001; e.hit = true; s.gone = true; S.kills++; const at = pick([1, 1, 2, 3, 6, 0]), k = hitPuck(e, s, at === 2 ? 1.65 : at ? 1.3 : 0.95, v, 0.7), J = 0.115 * (46 + v + (e.vs || 0)); // the push: the puck's speed over the road plus the zombie's own
+      else { e.dead = 0.001; e.hit = true; s.gone = true; S.kills++; const at = pick([1, 1, 2, 3, 6, 0]), k = hitPuck(e, s, (e.hopY || 0) + (at === 2 ? 1.65 : at ? 1.3 : 0.95) * (1 - 0.4 * (e.duck || 0)), v, 0.7), J = 0.115 * (46 + v + (e.vs || 0)); // the push: the puck's speed over the road plus the zombie's own
         if (e.mesh.userData.model && rags.size < 14) { let live = 0; for (const o of ents) if (o.rag && !o.rag.asleep) live++; if (live < (q.level ? 2 : 5)) e.rag = ragdoll(e.mesh.userData.model, [0, 0, e.vs || 0], [clamp(e.x - s.x, -0.4, 0.4) * 3 + rnd(-1.6, 1.6), rnd(1.6, 3), -J * rnd(0.85, 1.15)], at); }
         style(e.z > -9 ? 'Point blank' : e.z < -45 ? 'Long shot' : at === 2 ? 'Headshot' : pick(['Zombie down', 'Dropped', 'Slapshot']), e.z > -9 || e.z < -45 ? 40 : 25, 25, k); if (sfx('thwack', {vol:0.9})) { SND.groans = Math.max(0, SND.groans - 1); groan(e, 1.4); } else tone(180, 0.2, 'sawtooth', 0.07, 60); }
     }
