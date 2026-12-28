@@ -2158,24 +2158,34 @@ function puckTip(e) {
 function tokens(lane, z, n, arc) { for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) : 0; add('token', lane, z - k * 1.6, {y: arc ? 0.9 + Math.sin(u * Math.PI) * 1.2 : 0.75}); } }
 const LOWS = ['cone', 'bin', 'barrier', 'pit'];
 const SOLID = {car:1, tram:1, zombie:1, cyclist:1, barrier:2, bin:2, cone:2, pit:2, scaffold:3}; // 2 = low enough for a coyote to leap; 3 = scaffolding: go round the posts, never under or over
-const PICKUP = {coffee:1, puck:1, token:1}; // nothing to a zombie, but moving cars go round these or stop short of them
+const PICKUP = {coffee:1, puck:1, token:1}; // nothing on foot or on wheels passes through these: they go round, or stop short
 const SEEN = new Set(); try { for (const k of JSON.parse(localStorage.getItem('hogtown-seen') || '[]')) SEEN.add(k); } catch (e) {}
 function seenOnce(key) { if (SEEN.has(key)) return false; SEEN.add(key); try { localStorage.setItem('hogtown-seen', JSON.stringify([...SEEN])); } catch (e) {} return true; }
 function toast(msg) { if (seenOnce('t:' + msg)) { S.toast = msg; S.toastT = S.t; } }
 const rz = o => o.z - (o.fr === S.fr ? S.dz : 0); // where o stood at the start of this frame, whichever of us the loop moved first
 const laneX = l => l < 0 ? -5.9 : l > 2 ? 5.9 : LANES[l]; // -1 and 3 are the gutters by the kerb, for going round a jam
 function blockerAt(x, e, ahead, leapLow) { const reach = ahead + (e.len || 0) / 2, m = Math.max(0.45, e.hw || 0), back = e.drive ? e.len / 2 + 0.3 : 1.4; // a car is clear only once its tail is past
-  return ents.find(o => o !== e && !o.gone && !(o.dead > 0) && !o.flee && (SOLID[o.type] || (e.drive && PICKUP[o.type])) && !(leapLow && SOLID[o.type] === 2) && Math.abs(o.x - x) < o.hw + m && rz(o) - e.z > -back - o.len / 2 && rz(o) - e.z < reach + o.len / 2); }
+  return ents.find(o => o !== e && !o.gone && !(o.dead > 0) && !o.flee && (SOLID[o.type] || PICKUP[o.type]) && !(leapLow && SOLID[o.type] === 2) && Math.abs(o.x - x) < o.hw + m && rz(o) - e.z > -back - o.len / 2 && rz(o) - e.z < reach + o.len / 2); }
 const laneBlocked = (l, e, ahead, leapLow) => !!blockerAt(laneX(l), e, ahead, leapLow);
 function dodgeScaffold(e, dt) { // a lunging zombie swerves out round the posts; true while it must hold
   const o = ents.find(o => o.type === 'scaffold' && !o.gone && rz(o) - e.z > 0.1 && rz(o) - e.z < 5); if (!o || Math.abs(e.x) >= o.hw + 0.55) return false;
   const gx = (e.x < 0 ? -1 : 1) * 5.9; e.x += clamp(gx - e.x, -7 * dt, 7 * dt); e.mesh.position.x = e.x; e.swerve = 0.4; return rz(o) - e.z < 1.3; }
+function dodgeThings(e, dt) { // a lunging zombie runs round pickups, cars and barriers; true while it must hold. Close to the runner it stops short rather than swerve
+  const reach = Math.max(5, e.vs * 0.6); let hold = false;
+  for (const o of ents) { if (o === e || o.gone || o.dead > 0 || o.flee || o.type === 'scaffold' || o.type === 'zombie' || o.type === 'cyclist' || !(PICKUP[o.type] || SOLID[o.type])) continue;
+    const c = PICKUP[o.type] ? 1.05 : o.hw + 0.4, half = PICKUP[o.type] ? 0.2 : o.len / 2, d = rz(o) - e.z - half, dx = e.x - o.x; if (d < -1.2 - 2 * half || d > reach || Math.abs(dx) > c + 0.65) continue;
+    e.swerve = Math.max(e.swerve || 0, 0.12); if (Math.abs(dx) >= c) continue; // clear of it: just don't cut back in yet
+    if (e.z < -7) { const at = sd => o.x + sd * (c + 0.05), ok = sd => Math.abs(at(sd)) < 5.9 && !ents.some(q => q !== e && q !== o && !q.gone && !(q.dead > 0) && q.type !== 'zombie' && q.type !== 'scaffold' && (SOLID[q.type] || PICKUP[q.type]) && Math.abs(q.x - at(sd)) < (PICKUP[q.type] ? 1 : q.hw + 0.35) && Math.abs(rz(q) - rz(o)) < (q.len + o.len) / 2 + 1);
+      if (e.sideO !== o) { e.sideO = o; const s0 = dx ? Math.sign(dx) : P.x < o.x ? -1 : 1; e.side = ok(s0) ? s0 : ok(-s0) ? -s0 : 0; } // no way round either side: wait behind it
+      if (e.side && d > 0) { e.x += clamp(at(e.side) - e.x, -6 * dt, 6 * dt); e.mesh.position.x = e.x; } }
+    if (d > 0 && d < 0.8 + e.vs * dt) hold = true; }
+  return hold; }
 function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Returns true when it has to wait.
   const coyote = kind === true, car = kind === 'car', k = clamp((S.dist - 600) / 2400, 0, 1), ahead = car ? Math.max(8, e.vs * 1.4) : coyote ? 5 : 3, x0 = e.x, lo = car ? 0 : -1, hi = car ? 2 : 3;
   if (e.lane === undefined) e.lane = clamp(Math.round(e.x / 2.4) + 1, 0, 2);
   e.wt = (e.wt === undefined ? rnd(0.5, 1.6) : e.wt) - dt;
   const blocked = !e.hop && laneBlocked(e.lane, e, ahead, coyote), committed = e.z > -7; // in the last few metres it holds its line, so a dodge stays possible
-  const holdLine = car && committed && blocked && PICKUP[blockerAt(laneX(e.lane), e, ahead)?.type]; // too late to swerve at the runner for a cup: brake instead
+  const holdLine = committed && blocked && PICKUP[blockerAt(laneX(e.lane), e, ahead)?.type]; // too late to swerve at the runner for a cup or a puck: stop short instead
   if (!holdLine && (blocked || (!committed && k > 0 && e.wt <= 0))) {
     const free = [e.lane - 1, e.lane + 1].filter(l => l >= lo && l <= hi && !laneBlocked(l, e, ahead + 2, coyote));
     const pass = free.length ? free : [e.lane - 1, e.lane + 1].filter(l => l >= lo && l <= hi && !laneBlocked(l, e, Math.min(ahead, 1.2), coyote) && !blockerAt(laneX(l), e, ahead, coyote)?.hw > 3); // squeeze past even if the next gap is short, but not into the same wall
@@ -2192,7 +2202,7 @@ function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Retu
   const brake = car ? Math.max(2, (e.cv === undefined ? e.vs : e.cv) * 0.4 + 0.6) : 0; // braking takes about a third of a second's travel
   const wall = !e.hop && Math.abs(e.x - laneX(e.lane)) < 0.3 && blockerAt(laneX(e.lane), e, car ? brake + 1 : 1.6, coyote), stuck = !!wall;
   e.stuck = stuck && wall.type !== 'scaffold' ? (e.stuck || 0) + dt : 0;
-  if (coyote && e.stuck > 0.35) { e.hop = e.hopDur = 0.8; e.hopH = 2.1; e.stuck = 0; return false; } // boxed in: leap the car (never the scaffolding)
+  if (coyote && e.stuck > 0.35 && !holdLine) { e.hop = e.hopDur = 0.8; e.hopH = 2.1; e.stuck = 0; return false; } // boxed in: leap the car (never the scaffolding)
   return stuck || (!e.hop && !!blockerAt(e.x, e, car ? brake : 0.8, coyote)); // still mid-sidestep: hold back rather than clip through
 }
 function zombie(lane, z, fast) { const d = dIndex(mapAt() - z); add('zombie', lane, z, {fast, vs: (fast ? rnd(5, 7) : rnd(1, 2.2)) * (1 + 1.3 * clamp((S.dist - 600) / 2400, 0, 1)), top: d === 1 ? 0x3b4252 : pick(ZTOP), tie: d === 1}); }
@@ -2597,17 +2607,18 @@ function update(dt) {
       if (e.dead > 0) { e.dead += dt; e.z += dz; e.mesh.position.z = e.z; const U = e.mesh.userData; if (U.mix) { if (U.act.Death) { play(e.mesh, 'Death', true); U.mix.update(dt); } else { const f = Math.min(1, e.dead * 3.2); U.model.rotation.x = -1.45 * f * f; U.mix.update(dt * Math.max(0, 1 - e.dead * 2.5)); } e.mesh.position.y = -Math.max(0, e.dead - 1.4) * 0.4; } else { e.mesh.rotation.x = Math.min(1.5, e.dead * 7); e.mesh.position.y = -e.dead * 0.2; } continue; }
       if (e.who && !e.said && e.z > -62) { e.said = true; toast('Zombie ' + WHO[e.who].name + ' ahead!'); }
       if (!(e.dead > 0) && e.z > -42 && e.z < 4 && (e.groanT = (e.groanT == null ? rnd(0.1, 2.2) : e.groanT) - dt) <= 0) e.groanT = groan(e) ? rnd(3, 6.5) : 0.4;
-      if (e.stun > 0) { e.stun -= dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-7 * dt); } else { const wait = e.fast ? dodgeScaffold(e, dt) : roam(e, dt, false); if (!wait) e.z += e.vs * dt; if (!e.fast) e.mesh.rotation.y = clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 0.5)), -0.9, 0.9); } if (e.fast && e.z < -6 && !((e.swerve = Math.max(0, (e.swerve || 0) - dt)) > 0)) { const sx = 2.6 * dt; e.x += clamp(P.x - e.x, -sx, sx); e.mesh.position.x = e.x; }
-      const U = e.mesh.userData; if (U.mix) { const run = e.fast || e.vs > 2.6, a = play(e.mesh, e.stun > 0 ? 'HitReact' : e.fast && U.act.Run_Arms ? 'Run_Arms' : run ? 'Run' : 'Walk'); if (a) a.timeScale = e.stun > 0 ? 1 : e.fast ? 1.25 : clamp(e.vs / (run ? 3.6 : 1.5), 0.7, 1.7); if (!U.act.HitReact) U.model.rotation.x = e.stun > 0 ? -0.32 * Math.min(1, e.stun * 4) : U.model.rotation.x * 0.8; trackHead(e, dt, e.stun > 0 && !U.act.HitReact ? dt * 0.3 : dt); }
+      if (e.stun > 0) { e.stun -= dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-7 * dt); } else { const wait = e.fast ? dodgeScaffold(e, dt) || dodgeThings(e, dt) : roam(e, dt, false); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += e.vs * dt; if (!e.fast) e.mesh.rotation.y = clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 0.5)), -0.9, 0.9); } if (e.fast && e.z < -6 && !((e.swerve = Math.max(0, (e.swerve || 0) - dt)) > 0)) { const sx = 2.6 * dt; e.x += clamp(P.x - e.x, -sx, sx); e.mesh.position.x = e.x; }
+      const U = e.mesh.userData; if (U.mix) { const run = e.fast || e.vs > 2.6, a = play(e.mesh, e.stun > 0 ? 'HitReact' : e.fast && U.act.Run_Arms ? 'Run_Arms' : run ? 'Run' : 'Walk'); if (a) a.timeScale = e.stun > 0 ? 1 : e.fast ? 1.25 : clamp(e.vs / (run ? 3.6 : 1.5), 0.7, 1.7); if (a && e.held > 0.05 && !(e.stun > 0)) a.timeScale *= 1 - 0.7 * e.held; // held up: shuffles instead of sprinting on the spot
+        if (!U.act.HitReact) U.model.rotation.x = e.stun > 0 ? -0.32 * Math.min(1, e.stun * 4) : U.model.rotation.x * 0.8; trackHead(e, dt, e.stun > 0 && !U.act.HitReact ? dt * 0.3 : dt); }
       else { pose(e.mesh.userData.z, e.stun > 0 ? e.ph : S.t * (e.fast ? 14 : 3.8 * clamp(e.vs, 1.2, 4)) + e.ph); if (e.who) e.mesh.userData.z.rotation.x = e.stun > 0 ? 0.35 : 0; }
     } else if (e.type === 'coyote') {
       if (e.howled && !e.yip && !e.flee && e.z > -26) { e.yip = true; sfx('howl', {vol:1.3, pan:(e.x - P.x) / 6, rate:1.06}); } // again, close by
       if (!e.howled && e.z > -78) { e.howled = true; if (!sfx('howl', {vol:1.1, pan:(e.x - P.x) / 8})) { tone(500, 0.5, 'sine', 0.05, 900); setTimeout(() => tone(880, 0.7, 'sine', 0.04, 560), 380); } toast('Coyotes on the street!'); }
       if (e.flee) { const t = e.ft = (e.ft || 0) + dt, go = clamp((t - 0.1) / 0.35, 0, 1), fv = e.flee * 9 * go; e.x += fv * dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-6 * dt); // knocked back and off its feet, then scrambles away
         e.mesh.position.x = e.x; e.mesh.position.y = 0.3 * Math.sin(Math.PI * clamp(t / 0.28, 0, 1)); e.mesh.rotation.y = Math.PI + Math.atan2(e.flee * 9, 0.6) * go; e.mesh.rotation.z = -e.flee * 0.9 * Math.exp(-5 * t) * Math.sin(t * 13); if (Math.abs(e.x) > 9) e.gone = true; }
-      else { const wait = roam(e, dt, true); if (!wait) e.z += e.vs * dt; e.mesh.rotation.y = Math.PI + clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 1)), -0.9, 0.9);
+      else { const wait = roam(e, dt, true); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += e.vs * dt; e.mesh.rotation.y = Math.PI + clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 1)), -0.9, 0.9);
         if (e.hop) { e.hop = Math.max(0, e.hop - dt); e.mesh.position.y = Math.sin(Math.PI * (1 - e.hop / (e.hopDur || 0.5))) * (e.hopH || 1.1); if (!e.hop) e.mesh.position.y = 0; } }
-      if (e.mesh.userData.mix) { const a = play(e.mesh, 'Run'); if (a) a.timeScale = clamp(e.vs / 6, 0.75, 1.6); e.mesh.userData.mix.update(dt); }
+      if (e.mesh.userData.mix) { const a = play(e.mesh, 'Run'); if (a) a.timeScale = clamp(e.vs / 6, 0.75, 1.6) * (1 - 0.7 * (e.held || 0)); e.mesh.userData.mix.update(dt); }
       else { const u = e.mesh.userData, ph = S.t * 17 + e.ph; u.legs[0].rotation.x = Math.sin(ph) * 0.95; u.legs[1].rotation.x = Math.sin(ph + 0.5) * 0.95; u.legs[2].rotation.x = Math.sin(ph + 2.6) * 0.95; u.legs[3].rotation.x = Math.sin(ph + 3.1) * 0.95; u.body.position.y = Math.abs(Math.sin(ph)) * 0.07; u.body.rotation.x = Math.sin(ph) * 0.06; }
     } else if (e.type === 'cyclist' && e.down) { // knocked down by a puck: the bike and rider tip over away from you, skid to a stop, the wheels freewheel down
       const t = e.down += dt, k = Math.min(1, t / 0.42), c = e.mesh.userData.cyc;
