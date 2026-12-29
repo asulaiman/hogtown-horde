@@ -1,0 +1,7 @@
+{
+  "name": "hogtown-horde-tests",
+  "private": true,
+  "description": "Evals for Hogtown Horde. The game itself has no build step and no dependencies.",
+  "scripts": { "test": "node run.js", "quick": "node run.js --quick", "shots": "node shots.js" },
+  "devDependencies": { "three": "0.128.0" }
+}

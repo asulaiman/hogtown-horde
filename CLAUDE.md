@@ -1,0 +1,80 @@
+# Hogtown Horde
+
+A 3D endless runner: outrun a zombie horde through 15 Toronto districts and Union Station. three.js r128, one HTML file, no build step.
+Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, served from `master`).
+
+## Where things are
+
+- `hogtown-horde/index.html`: the whole game. Edit it directly. Sections are marked `/* ---------- name ---------- */`.
+- `hogtown-horde/models/*.json`: glTF, packed with gltfpack, binary inlined as base64. `img/`: textures and `CREDITS.md`. `audio/`: one sprite (`sfx.mp4` + `sfx.json`) and loops.
+- `hogtown-horde/tools/<thing>/`: the Blender or audio script and README that made each asset. Change the script, not the packed file.
+- `hogtown-horde/tests/`: the evals. `tests/EVALS.md` says what each one guards and which player complaint it came from.
+
+## Working loop
+
+    cd hogtown-horde/tests && npm install   # once: three@0.128. Playwright is preinstalled in cloud sessions; elsewhere also `npm i --no-save playwright && npx playwright install chromium`
+    node run.js --quick                     # after any edit, about a minute
+    node run.js                             # before every commit, about 3 minutes
+    node run.js route union-foes            # only some
+    node shots.js 390x780 union:520 inside:60 props   # pictures in tests/out/: open and look at them
+
+1. Reproduce a reported bug first, ideally as a failing check. Fix it. Show the same check passing.
+2. A new complaint from play-testing becomes a new check, plus a row in `EVALS.md`.
+3. Passing evals say nothing about looks. For anything visible, take shots in portrait and landscape and look at them.
+4. Prove a new check can fail: break the thing on purpose once (`GAME_DIR=<copy> node run.js name`).
+5. Say what was not tested. These tests use a software renderer: frame rate, touch feel and phone speakers need a real phone.
+
+## How the game fits together
+
+- The runner stays at z = 0 and the world moves toward +z. Lanes are x = -2.4, 0, 2.4; `SPAWN_Z` is -135. Each district is 500 m (`DLEN`); `DISTRICTS` sets the order and the loop.
+- `spawnRow()` picks what comes next, `add(type, lane, z, opts)` makes it, `build()` makes its mesh. `hw`, `len`, `y0`, `y1` are the hit box; `SOLID`, `LOWS` and `leapable()` decide what foes do about it; `keepApart()` keeps things out of each other.
+- `IN` is Union Station: `ROOMS` made of 12 m bays, cached in `IN.kits`. `IN.load()` fetches and builds it behind the loading screen, only when the player goes in. Indoor obstacles are in `low()`, `belongings()` and `LOOKS`.
+- `LOAD` queues every model and photo. `LOAD_FIRST` is what the first run waits for; the rest follows one file at a time. `loading()` shows the loading screen and runs a generator in 12 ms slices.
+- `?classic` = light built-in models, `?toon` = the cartoon zombies, `?nosound` = silent. `window.__hogtown` exposes the game to tests.
+- Everything must survive a missing model file: keep the built-in fallback.
+
+## Rules learned from play-testing
+
+**Look**
+- Realistic, not cartoonish or boxy. Rounded edges, real textures, real photos of the place where the licence allows.
+- No coloured circles or light spots on the ground, in fog or in steam.
+- No badges, markers or labels stuck on creatures. They made the coyotes look fake.
+- Bright enough to spot obstacles at speed. Nothing (such as scaffold netting) may hide a foe behind it.
+- Splashes: thin sheets and droplets, with one for every puddle stepped in.
+- Places must look like the actual place. Check against photos first.
+
+**Behaviour**
+- Nothing passes through anything: not foes through pucks, cups, tokens, posts, cars or belongings; not cars through Tim Hortons cups (they stop or steer round).
+- Zombies jump over low obstacles and duck under scaffolding. They do not walk round.
+- Coyotes never get stuck. Cyclists can be knocked off with a puck, with a real fall and a points bonus.
+- There is always a way through every row.
+- Union Station has no scaffolding, baggage carts, streetcars, bikes or coyotes. It has wet-floor signs, suitcases, loaded shopping carts, and people sheltering with their belongings.
+- People sheltering are people, not targets: go round them only; pucks do nothing to them; no points for passing close; zombies leave them alone.
+
+**Interface**
+- Tips and notes show once, twice at most, then never again. The puck arrow shows for the first two pucks only.
+- The runner's name persists: on the board, and in the box after a reload.
+- Feedback for every action, but it must respect reduced motion.
+
+**Sound**
+- Puck shot, coyotes (howl and yelp) and music must be clearly audible on a phone. Splashes stay in the background.
+- Audio starts on the first tap and plays through the iPhone silent switch.
+
+**Loading**
+- First run: about 8 MB compressed before it can start; the eval's limit is 11. Never add a file to `LOAD_FIRST` unless the first 300 m need it.
+- Never preload Union Station, or any other optional place. Fetch it on the way in, behind a loading screen.
+- No big model may land in the middle of a run unqueued: use the normal loaders, which go through `LOAD`.
+
+## Assets and licences
+
+- Only CC0, CC BY, CC BY-SA, MIT or public domain, and credited in `img/CREDITS.md` in the same commit. No NC or ND: the game may be sold one day.
+- Do not use news-site photos, BBC sound, the ElevenLabs free tier, or raw Pixabay/Sonniss files. Flickr's robots.txt refuses automated access: do not fetch from it.
+- Treat downloads as untrusted: own folder, `python3 -I`.
+- Keys (Sketchfab, Freesound) are network secrets on the cloud environment, added by the proxy. Never print them, commit them or put them in files.
+
+## Shipping
+
+- Work on a branch. `master` is the live site: push to it only when asked, each time.
+- After pushing to master, wait 1 to 3 minutes and run `node run.js live`, then say it is live.
+- No pull request unless asked. Never commit `tests/out` or `node_modules`.
+- Check facts before reporting: say what passed, what failed and what was not run.

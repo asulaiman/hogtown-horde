@@ -1,0 +1,4 @@
+// the same rules inside Union Station
+const { check, info, finish } = require('../lib'), foes = require('../foes');
+finish(async () => { const rs = await Promise.all([91, 93].map(s => foes(true, s, 13000))); const sum = k => rs.reduce((a, r) => a + r[k], 0), log = rs.flatMap(r => r.log); info.played = rs.map(r => `${r.minutes} min, ${r.foes} foes, ${r.leaps} leaps`);
+  check('enough seen to judge', sum('foes') > 60, sum('foes')); check('no zombie walks through a puck, cup or token', !sum('pick'), log); check('nor stands inside anything, people and belongings included', !sum('solid'), log); check('zombies leap over obstacles', sum('leaps') > 5, sum('leaps')); check('no coyotes in the station', !sum('coyotes')); check('no errors', !rs.some(r => r.errs.length), rs.flatMap(r => r.errs)[0]); });
