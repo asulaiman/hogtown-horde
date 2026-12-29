@@ -59,5 +59,7 @@
 {"said": "Replace with caution wet signs, homeless people and their belongings, suitcases, shopping carts", "eval": "union-obstacles", "checks": ["wet turns up", "Cases turns up", "CartLoad turns up", "people sheltering turn up"], "eye": 9},
 {"said": "The prompts are being repeated again eg Dodge, change lanes. Fix that and this should go in evals", "eval": "tips", "checks": ["told to change lanes at most once", "told to jump at most once", "told to slide at most once", "told to shoot at most twice"]},
 {"said": "Found by an eval: cyclists used the plain stand-in for the first minute after loading was staged", "eval": "loading", "checks": ["cyclists are never the plain stand-in"]},
-{"said": "Found by an eval: nothing may block all three lanes round a person", "eval": "union-obstacles", "checks": ["there is always a lane round a person"]}
+{"said": "Found by an eval: nothing may block all three lanes round a person", "eval": "union-obstacles", "checks": ["there is always a lane round a person"]},
+{"said": "For both jump and slide indicate how you can swipe up and down, like you have for shooting", "eval": "instructions", "checks": ["Jump says to swipe up", "Slide says to swipe down", "swiping up jumps", "swiping down slides"]},
+{"said": "Found while checking the above: on a phone the top of the start screen was cut off and could not be scrolled to", "eval": "instructions", "checks": ["the start screen opens at the top"]}
 ]

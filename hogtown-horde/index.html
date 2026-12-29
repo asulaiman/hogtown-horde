@@ -76,10 +76,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .pad button:active{filter:brightness(1.3)}
 @media (pointer:coarse){.pad{display:flex}}
 .overlay{
-  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;
   background:linear-gradient(#0a111cd0,#0a111cf2);overflow:auto;z-index:5;
 }
-.card{max-width:540px;width:100%;padding:20px 4px;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.card{margin:auto;max-width:540px;width:100%;padding:20px 4px;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
 .blade{
   display:inline-flex;flex-direction:column;background:#0a4a9c;color:#fff;border:2px solid #fff;
   border-radius:4px;overflow:hidden;font-family:var(--display);box-shadow:0 4px 0 #0006;text-transform:uppercase;
@@ -177,8 +177,8 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
       <p id="intro">The city has fallen and the horde is right behind you. Every stumble lets them close in.</p>
       <dl class="keys">
         <dt>Switch lanes</dt><dd>Left and Right, or A and D. Swipe sideways on a phone.</dd>
-        <dt>Jump</dt><dd>Space or Up. Press again in the air for extra height.</dd>
-        <dt>Slide</dt><dd>Down or S, to get under scaffolding.</dd>
+        <dt>Jump</dt><dd>Space or Up. Swipe up on a phone. Do it again in the air for extra height.</dd>
+        <dt>Slide</dt><dd>Down or S, to get under scaffolding. Swipe down on a phone.</dd>
         <dt>Shoot</dt><dd>F or X. Slapshots a puck down your lane. Tap on a phone.</dd>
         <dt>Watch for</dt><dd>Coyotes (jump or shoot), cyclists crossing (switch lanes, or knock them off with a puck), and a few famous zombies a puck only stuns.</dd>
         <dt>Pick up</dt><dd>Pucks for ammo, a Tim Hortons coffee to pull away, tokens for points.</dd>
