@@ -1,6 +1,6 @@
 # Evals
 
-Every check here comes from something a player reported or asked for. Run `node run.js` (all but `live`), `node run.js --quick`, or `node run.js <name>`.
+Every check here comes from something a player reported or asked for. `reports.json` lists every report so far and the exact check that guards it; a full run fails if any report has lost its check. Run `node run.js` (all but `live`), `node run.js --quick`, or `node run.js <name>`.
 
 ## Automatic
 
@@ -11,7 +11,12 @@ Every check here comes from something a player reported or asked for. Run `node 
 | `union-foes`, `street-foes` | "Some zombies walk through the scaffolding", "zombies coyotes walking through the puck", "zombies should jump over obstacles", "cars driving through the tim hortons cups", "coyotes stuck" | About 7 minutes of play in each: zero overlaps of any kind, zombies leap and duck, no car through a cup, no stuck coyote |
 | `route` | "Provide the option to get into union station", "add the start picker" | Gate appears, right lane goes in, other lanes pass by, rooms come in order, exit is downtown, every start opens where it says |
 | `lap` | "Expand the map to include east end" | All 15 districts, including the Zoo, Scarborough and The Beaches; never 90 m without something happening |
-| `board-and-tips` | "The runner name isnt persisting on the board", "point out the pucks just a couple of times" | Name on the board and back after a reload; a second name does not overwrite the first; arrow shows twice at most, ever; tips once |
+| `tips` | "stop the note about coyotes and all the other notes after once", "point out the pucks just a couple of times", "the prompts are being repeated again eg Dodge, change lanes" | Reads the screen over 9 runs from each of 3 starts, all ending in being caught, with a reload. Each move (change lanes, jump, slide) is taught once ever in any wording; shoot twice counting the puck note; puck arrow twice; no message twice |
+| `board` | "The runner name isnt persisting on the board", "scores to be preserved" | Name on the board and back after a reload; scores survive; a second name does not overwrite the first |
+| `controls` | "jump mechanics should be a bit more forgiving", "gets hit even when timing the slide properly", "show a shooting the puck motion" | Jump works over a 0.4 s or wider window of timing, slide 0.6 s, lane change in 0.3 s, slapshot plays and the puck leaves at the strike |
+| `enemies` | "move to different lanes than the player", "they move backwards off the street", "cars also begin moving towards the players…" | Foes move toward the runner's lane, more with distance; zombies speed up, cars drive, cyclists stop; each kind reacts to a puck as it should |
+| `world` | "marker and badge", "coloured circles/spots", "green top hides foes", "no splash effect", streetcar routes | Nothing glowing or labelled on creatures; no coloured glows; half a zombie or more visible behind scaffolding; a splash for every puddle; streetcars only on real TTC streets |
+| `feel` | The game feel pass | Speed and view grow with distance, combo rises and drops, a crash freezes for a moment, reduced motion keeps the view still |
 | `audio` | "Cant hear audio on mobile", "coyotes are not audible at all", "splashing too overwhelming", "puck shot isnt audible", "Im not hearing the music at all" | First tap starts sound. Computed levels: shot at least 4 dB over the music, howl over splash, splash at least 3 dB under the shot, music over rain |
 | `budget-and-light` | "make it brighter so obstacles are easier to spot"; laggy | 7 scenes: at most 1,500 draw calls and 1.1 M triangles; road brightness at least 35 of 255 |
 | `difficulty` | "elusive enemies… difficulty" | A bot with 0.3 s of warning is hit 0.1 to 3 times a km, on the street and in Union |
@@ -32,6 +37,7 @@ Look at portrait 390x780 and landscape 800x450. Fail it if any answer is no.
 7. Do splashes read as water? ("The splashes are too unnatural")
 8. Is the HUD clear of the runner and the next obstacle, with no text overlapping?
 9. Are the people sheltering in Union shown with dignity, and plainly not a target?
+10. When a puck hits a cyclist, does the fall look real?
 
 ## On a real phone (a person has to do this)
 
@@ -44,4 +50,4 @@ Look at portrait 390x780 and landscape 800x450. Fail it if any answer is no.
 
 ## Adding one
 
-Copy a small file in `evals/`, use `open()` from `lib.js`, call `check(name, passed, got)`. Break the game on purpose once to see it fail. Add a row above, with the player's words.
+Copy a small file in `evals/`, use `open()` from `lib.js`, call `check(name, passed, got)`. Break the game on purpose once to see it fail. Add the player's words to `reports.json` with the name of the check, and a row above. Test what the player sees, not how the code stores it: the first tips eval compared wording, passed, and missed "Dodge" shown nine ways.

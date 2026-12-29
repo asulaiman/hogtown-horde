@@ -14,12 +14,12 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 
     cd hogtown-horde/tests && npm install   # once: three@0.128. Playwright is preinstalled in cloud sessions; elsewhere also `npm i --no-save playwright && npx playwright install chromium`
     node run.js --quick                     # after any edit, about a minute
-    node run.js                             # before every commit, about 3 minutes
+    node run.js                             # before every commit, about 4 minutes
     node run.js route union-foes            # only some
     node shots.js 390x780 union:520 inside:60 props   # pictures in tests/out/: open and look at them
 
 1. Reproduce a reported bug first, ideally as a failing check. Fix it. Show the same check passing.
-2. A new complaint from play-testing becomes a new check, plus a row in `EVALS.md`.
+2. A new complaint from play-testing becomes a new check, plus an entry in `tests/reports.json` and a row in `EVALS.md`, in the same commit. A full run fails if any report has no check. If a complaint comes back, the old check was wrong: fix the check too.
 3. Passing evals say nothing about looks. For anything visible, take shots in portrait and landscape and look at them.
 4. Prove a new check can fail: break the thing on purpose once (`GAME_DIR=<copy> node run.js name`).
 5. Say what was not tested. These tests use a software renderer: frame rate, touch feel and phone speakers need a real phone.
@@ -39,7 +39,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - Realistic, not cartoonish or boxy. Rounded edges, real textures, real photos of the place where the licence allows.
 - No coloured circles or light spots on the ground, in fog or in steam.
 - No badges, markers or labels stuck on creatures. They made the coyotes look fake.
-- Bright enough to spot obstacles at speed. Nothing (such as scaffold netting) may hide a foe behind it.
+- Bright enough to spot obstacles at speed. Nothing may hide a foe behind it: scaffold boards thin out while one is close behind (`scaffoldFade`).
 - Splashes: thin sheets and droplets, with one for every puddle stepped in.
 - Places must look like the actual place. Check against photos first.
 
@@ -52,7 +52,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - People sheltering are people, not targets: go round them only; pucks do nothing to them; no points for passing close; zombies leave them alone.
 
 **Interface**
-- Tips and notes show once, twice at most, then never again. The puck arrow shows for the first two pucks only.
+- Each move (change lanes, jump, slide, shoot) is prompted once ever, whatever the obstacle or wording, and counts as shown the moment it appears, even if the runner is then caught. All prompts go through `prompt()`, notes through `toast()`. The puck arrow shows for the first two pucks only.
 - The runner's name persists: on the board, and in the box after a reload.
 - Feedback for every action, but it must respect reduced motion.
 
