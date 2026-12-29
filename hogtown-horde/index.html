@@ -1210,6 +1210,7 @@ function colonnade() {
   B.signs = [{x:-1.22, y:12.4, z:0, w:W - 3, h:1.15, carved:true}];
   return finish(B);
 }
+const oldHouses = cols => Object.assign(houses(cols), {old:true}); // stand in until models/gable.json has loaded
 function houses(cols) { // a pair of bay-and-gable houses
   const B = newKit(8), W = BW, white = 0xe8e4da;
   cols.forEach((col, i) => {
@@ -1337,8 +1338,8 @@ const KITS = [
    () => photoFront({H:10.5, y0:3.0, base:true, pier:0x15171c, wall:wallMat('clap', 0x3a322c), trim:0x2a2622, panels:[{img:'queen-horseshoe', glow:true, w:7.15, h:7.1}]})],
   [() => masonry({H:30, bays:4, floorH:3.6, wall:darkPanel, trim:0x565e6c, frame:0x9aa2b0, lit:0.3, ribbon:true, shop:{sign:0x14161c}, neon:[0xff40c0, 0x40d0ff]}), () => masonry({H:24, bays:5, floorH:3.5, wall:conc, trim:0x5d6068, frame:0x1c1e22, lit:0.28, ribbon:true, shop:{sign:0x7a1f6a}, neon:[0x40d0ff, 0xff40c0]}), () => masonry({H:38, bays:5, floorH:3.6, wall:darkPanel, trim:0x4a5260, frame:0x9aa2b0, lit:0.26, ribbon:true, shop:{sign:0x14161c}, neon:[0xff40c0, 0x40d0ff]})],
   [() => masonry({pediment:true, H:10.4, bays:4, floorH:3.0, wall:brickR, trim:0x8a8070, frame:0x2a1c18, lit:0.4, cornice:true, shop:{sign:0xc4281c, awning:0xa8201a}, neon:[0xff3a30, 0x30ffb0]}), () => masonry({mansard:true, H:13.4, bays:4, floorH:3.0, wall:brickB, trim:0x8a8070, frame:0x2a1c18, lit:0.36, cornice:true, escape:true, shop:{sign:0xd6a42a, awning:0xb88a1c}, neon:[0xffb030, 0xff3a30]}), () => masonry({oriel:true, H:10.4, bays:3, floorH:3.0, wall:brickR, trim:0x8a8070, frame:0xe0d8c8, lit:0.4, cornice:true, tank:true, shop:{sign:0x1f6b4a, awning:0xa8201a}, neon:[0x30ffb0, 0xff3a30]}), () => photoFront({H:9.4, y0:2.18, base:true, wall:brickB, neon:[0xff3a30, 0x30ffb0], glowCol:0xff5a40, panels:[{img:'chinatown-a', glow:true, w:BW, h:5.45}]})],
-  [() => photoFront({H:8.4, y0:0.75, plinth:true, wall:brickB, trim:0x8a7f72, glowCol:0x8ab0ff, panels:[{img:'kensington-cheese', glow:true, w:9.0, h:7.37, z:-2.0}]}), () => houses([0x8f4456, 0x347c82]), () => houses([0xbc8834, 0x56689c]), () => houses([0x64883e, 0xa8563a]), () => houses([0x4a6e9a, 0xc2b08a])],
-  [() => masonry({mansard:true, oriel:true, H:10.6, bays:3, floorH:3.0, wall:brickR, trim:0xe8e4da, frame:0x1c1e22, lit:0.45, cornice:true, shop:{sign:0x111214, awning:0x15171c}, neon:[0xfff0d8, 0]}), () => houses([0x4a3c36, 0x2f3a46]),
+  [() => photoFront({H:8.4, y0:0.75, plinth:true, wall:brickB, trim:0x8a7f72, glowCol:0x8ab0ff, panels:[{img:'kensington-cheese', glow:true, w:9.0, h:7.37, z:-2.0}]}), () => oldHouses([0x8f4456, 0x347c82]), () => oldHouses([0xbc8834, 0x56689c]), () => oldHouses([0x64883e, 0xa8563a]), () => oldHouses([0x4a6e9a, 0xc2b08a])],
+  [() => masonry({mansard:true, oriel:true, H:10.6, bays:3, floorH:3.0, wall:brickR, trim:0xe8e4da, frame:0x1c1e22, lit:0.45, cornice:true, shop:{sign:0x111214, awning:0x15171c}, neon:[0xfff0d8, 0]}), () => oldHouses([0x4a3c36, 0x2f3a46]),
    () => photoFront({H:7.4, wall:brickB, trim:0x2a3a2c, panels:[{img:'yorkville-hemingways', w:BW, h:6.5}]}),
    () => photoFront({H:7.3, y0:1.0, plinth:true, hedge:true, wall:wallMat('stone', 0xe0c890), trim:0xb8a880, panels:[{img:'yorkville-100', w:BW, h:5.87}]}),
    () => tower({balc:true, H:86, mat:facade('#1a1d24', '#2a3240', '#ffe6c0', 9, 32, 0.22), base:paleStone, fin:0x8a8478})],
@@ -1349,15 +1350,15 @@ const KITS = [
    () => tower({balc:true, H:78, mat:facade('#161b24', '#1d2940', '#ffe0b0', 8, 28, 0.2), base:stoneW, fin:0x3a4250})],
   [() => tower({balc:true, H:118, mat:facade('#101a24', '#1c3040', '#cfe8ff', 9, 40, 0.24), base:darkPanel, fin:0x9aa2b0}), () => tower({balc:true, H:96, mat:facade('#14181f', '#22303e', '#ffe0b0', 8, 32, 0.2), base:stoneW, fin:0x5a6270}),
    () => masonry({H:13, bays:4, floorH:3.2, wall:conc, trim:0x5d6068, frame:0x1c1e22, lit:0.34, ribbon:true, shop:{sign:0x1c1e24, awning:0x8a1c1c}, neon:[0xff5a3a, 0x40d0ff]})],
-  [() => plaza({wall:wallMat('concrete', 0xd0c8b8), pylon:0xff4030}), () => plaza({wall:wallMat('panel', 0xb8b0a0), band:0x1c2a3a, pylon:0x40a0ff}), () => houses([0x7a5a48, 0x5e6a5a]), () => tower({balc:true, H:84, mat:facade('#161b24', '#1d2940', '#ffe0b0', 8, 28, 0.2), base:stoneW, fin:0x3a4250})],
+  [() => plaza({wall:wallMat('concrete', 0xd0c8b8), pylon:0xff4030}), () => plaza({wall:wallMat('panel', 0xb8b0a0), band:0x1c2a3a, pylon:0x40a0ff}), () => oldHouses([0x7a5a48, 0x5e6a5a]), () => tower({balc:true, H:84, mat:facade('#161b24', '#1d2940', '#ffe0b0', 8, 28, 0.2), base:stoneW, fin:0x3a4250})],
   [() => place(zooGate(true), 1, [0.05, 0.078], true), () => place(zooGate(), -1, [0.05, 0.078], true),
    ...[{name:'Masai Giraffe', seed:2, animals:[['giraffe', 7.2, -1.8, 2.2], ['giraffe', 11.5, 3.6, -0.6]]}, {name:'White Rhinoceros', seed:5, animals:[['rhino', 7.4, 0.8, 0.5], ['rhino', 12, -3.2, 2.6]]}, {name:'Amur Tiger', seed:9, ground:grassM, animals:[['tiger', 6.0, 0.6, 0.35], ['tiger', 9.8, -3.0, 2.5]]},
      {name:'Grizzly Bear', seed:12, ground:grassM, animals:[['grizzly', 6.4, 1.4, 2.6], ['grizzly', 9.6, -2.8, 0.6]]}, {name:'Polar Bear', seed:15, pool:true, animals:[['polar', 10.6, 1.6, 0.4], ['polar', 11.6, -2.8, 2.7]], rock:wallMat('concrete', 0xd8dce0, 0.9)}].map(o => () => place(zooPen(o), 0, null, true)),
    () => place(pavilion('African Rainforest Pavilion', 3), 0, null, true), () => place(woods(4), 0, null, true)],
-  [() => plaza({wall:wallMat('concrete', 0xc8b8a0), pylon:0xffb030}), () => plaza({wall:wallMat('brickBrown'), band:0x5a1c1c, pylon:0x40d080}), () => houses([0x8a6a50, 0x9a8a70]),
+  [() => plaza({wall:wallMat('concrete', 0xc8b8a0), pylon:0xffb030}), () => plaza({wall:wallMat('brickBrown'), band:0x5a1c1c, pylon:0x40d080}), () => oldHouses([0x8a6a50, 0x9a8a70]),
    () => tower({balc:true, H:46, mat:facade('#2a2622', '#3a3630', '#ffdca8', 8, 15, 0.26), base:conc, fin:0x9a9080}), ...[1, 2, 3].map(k => () => place(bluffs(k), -1, [0.45, 0.93], true))],
   [() => masonry({H:9.4, bays:4, floorH:3.0, wall:brickR, trim:0xd8ccb0, frame:0xe8e4da, lit:0.42, cornice:true, shop:{sign:0x1c3a4a, awning:0x1f5a7a}}), () => masonry({oriel:true, H:10.2, bays:3, floorH:3.0, wall:brickB, trim:0xe0d8c8, frame:0xe8e4da, lit:0.42, cornice:true, shop:{sign:0x23262e, awning:0x2f6a4a}}),
-   () => houses([0x7aa0b0, 0xe0c890]), () => houses([0xc8d0c0, 0xb86a50]), () => place(foxTheatre(), 1, [0.2, 0.228]), ...[0, 2, 3].map(k => () => place(beach(k), -1, [0.3, 0.97], true)), () => place(beach(1), -1, [0.55, 0.578], true)],
+   () => oldHouses([0x7aa0b0, 0xe0c890]), () => oldHouses([0xc8d0c0, 0xb86a50]), () => place(foxTheatre(), 1, [0.2, 0.228]), ...[0, 2, 3].map(k => () => place(beach(k), -1, [0.3, 0.97], true)), () => place(beach(1), -1, [0.55, 0.578], true)],
 ].map(list => list.map(f => f()));
 // storefront names, lettered in each shop's familiar colours
 const STORES = [
@@ -1475,6 +1476,20 @@ if (T.GLTFLoader && window.MeshoptDecoder && !/[?&]classic\b/.test(location.sear
   for (const side of [-1, 1]) { add('The Beaches', [queen(side), queen(side, true), home(side, 'porch', 5)]); add('Scarborough', [home(side, 'brick', 11)]); add('Kensington Market', [kens(side, 'row1', 'row2'), kens(side, 'row3', 'row1')]); }
   for (const b of buildings) if (['The Beaches', 'Scarborough', 'Kensington Market'].includes(DISTRICTS[dIndex(mapAt() - b.g.position.z)].name)) skin(b);
 }, undefined, e => console.warn('houses and shops failed, keeping the built-in ones', e));
+// bay-and-gable houses modelled and painted in Blender (tools/gable): one house, four paint schemes, set out in pairs with their bays or their doors together
+if (T.GLTFLoader && window.MeshoptDecoder && !/[?&]classic\b/.test(location.search)) new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('models/gable.json', async gl => {
+  const src = gl.scene.getObjectByName('Bld_gable'), M = {}; if (!src) return;
+  await Promise.all(['red', 'buff', 'blue', 'plum'].map(k => new Promise((ok, no) => new T.TextureLoader().load('img/gable-' + k + '.jpg', t => { t.flipY = false; t.encoding = T.sRGBEncoding; t.anisotropy = 4;
+    const g = new T.Group(), o = src.clone(); g.add(o); o.traverse(q => { if (q.isMesh) { q.material = q.material.clone(); const m = q.material.emissiveMap; if (m) { t.offset.copy(m.offset); t.repeat.copy(m.repeat); t.rotation = m.rotation; t.center.copy(m.center); } q.material.map = t; // the packed model's texture coordinates are scaled
+      q.material.envMapIntensity = 0.5; q.receiveShadow = true; } }); M[k] = g; ok(); }, undefined, no))));
+  const HW = 5.7, pair = (side, a, b, doors, shop) => { const B = newKit(8), at = (k, z, flip) => B.single.push({obj:M[k], p:[0.12, 0, z], s:[1, 1, flip ? -1 : 1]}); // unflipped, the door is on the -z side
+    at(a, -HW / 2, !!doors); at(b, HW / 2, !doors); for (const s of [-1, 1]) { B.box.push([4.9, 0.05, s * 6.3, 9.6, 0.06, 1.15, 0x4a4a48]); } // side alleys
+    if (shop) B.signs = [-1, 1].map(s => ({x:0.0, y:3.84, z:s * (doors ? HW / 2 + 0.78 : HW / 2 - 0.78), w:1.8, h:0.34}));
+    return place(finish(B), side); };
+  const PAIRS = {'Kensington Market':[['blue', 'plum', 0, 1], ['red', 'blue', 1, 1], ['plum', 'buff', 1, 1], ['buff', 'red', 0, 1]], Yorkville:[['red', 'red', 0, 1]], Scarborough:[['buff', 'buff', 1]], Thornhill:[['red', 'buff', 1]], 'The Beaches':[['blue', 'buff', 0], ['red', 'plum', 1]]};
+  KITS.forEach((list, d) => { const P2 = PAIRS[DISTRICTS[d].name]; let n = 0; for (let i = 0; i < list.length; i++) if (list[i].old) list[i] = pair(0, ...(P2 || PAIRS.Yorkville)[n++ % (P2 ? P2.length : 1)]); });
+  for (const b of buildings) if (PAIRS[DISTRICTS[dIndex(mapAt() - b.g.position.z)].name]) skin(b);
+}, undefined, e => console.warn('gabled houses failed, keeping the built-in ones', e));
 // the two curved towers and the saucer
 const cityHall = new T.Group(); scene.add(cityHall);
 (() => {
@@ -2206,6 +2221,17 @@ function dodgeThings(e, dt) { // a lunging zombie runs round pickups, cars and b
       if (e.side && d > 0) { e.x += clamp(at(e.side) - e.x, -6 * dt, 6 * dt); e.mesh.position.x = e.x; } }
     if (d > 0 && d < 0.8 + e.vs * dt) hold = true; }
   return hold; }
+function coyoteHop(e, o, min, h) { // springs from this side of o to the same distance beyond it, however long it is. Over a car it stays put if that would drop it at the runner's feet
+  const far = Math.max(2 * (rz(o) - e.z), rz(o) - e.z + o.len / 2 + 1.05), t = Math.max(min, far / Math.max(e.vs, 7.5)), land = e.z + far; if (h > 1.5 && -land < FX.v * (t + 0.35) && e.z < 3) return false;
+  e.hop = e.hopDur = t; e.hopH = h; e.hopV = far / t; return true; }
+const BODY_L = {zombie:0.25, coyote:0.8};
+function keepApart(dt) { // last word each frame: nothing on foot ends up inside a vehicle. A moving car is held behind whoever is ahead of its bumper; anyone else is eased out by the shortest way
+  for (const o of ents) { if ((o.type !== 'car' && o.type !== 'tram') || o.gone || o.fly) continue;
+    for (const e of ents) { const L = BODY_L[e.type]; if (!L || e.gone || e.dead > 0 || e.rag || e.flee || e.hop || e.leap) continue;
+      const dz = e.z - o.z, dx = e.x - o.x, pz = o.len / 2 + L + 0.08 - Math.abs(dz), px = o.hw + 0.28 - Math.abs(dx); if (pz <= 0 || px <= 0) continue;
+      if (o.drive && dz > 0 && pz < 1.4) { o.z -= pz; o.mesh.position.z = o.z; o.cv = Math.min(o.cv || 0, e.held > 0.5 ? 0 : e.vs * 0.9); continue; }
+      if (px < pz) { const s = Math.min(px, 5 * dt) * (dx < 0 ? -1 : 1); if (Math.abs(e.x + s) < 6.3) { e.x += s; e.mesh.position.x = e.x; } } // shoulder to shoulder: slides along the side
+      else { e.z += Math.min(pz, 5 * dt) * (dz < 0 ? -1 : 1); e.mesh.position.z = e.z; } } } }
 function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Returns true when it has to wait.
   const coyote = kind === true, car = kind === 'car', k = clamp((S.dist - 600) / 2400, 0, 1), ahead = car ? Math.max(8, e.vs * 1.4) : coyote ? 5 : 3, x0 = e.x, lo = car ? 0 : -1, hi = car ? 2 : 3;
   if (e.lane === undefined) e.lane = clamp(Math.round(e.x / 2.4) + 1, 0, 2);
@@ -2224,11 +2250,11 @@ function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Retu
   if (!blocked && (e.lane < 0 || e.lane > 2) && !laneBlocked(clamp(e.lane, 0, 2), e, ahead + 2, coyote)) e.lane = clamp(e.lane, 0, 2); // back onto the road once clear
   const sp = (coyote ? 3.5 + 4 * k : car ? 2 + 2.5 * k : 1.2 + 2.2 * k) * dt, tx = laneX(e.lane) + (coyote ? Math.sin(S.t * 2.2 + e.ph) * 0.12 : 0);
   e.x += clamp(tx - e.x, -sp, sp); e.mesh.position.x = e.x; e.lv = (e.x - x0) / Math.max(dt, 1e-3);
-  if (coyote && !e.hop && ents.some(o => SOLID[o.type] === 2 && !o.gone && Math.abs(o.x - e.x) < o.hw + 0.4 && rz(o) - e.z > 0.4 && rz(o) - e.z < 1.6 + o.len / 2)) { e.hop = e.hopDur = 0.5; e.hopH = 1.1; }
+  if (coyote && !e.hop) { const o = ents.find(o => SOLID[o.type] === 2 && !o.gone && Math.abs(o.x - e.x) < o.hw + 0.4 && rz(o) - e.z > 0.4 && rz(o) - e.z < 1.6 + o.len / 2); if (o) coyoteHop(e, o, 0.5, 1.1); }
   const brake = car ? Math.max(2, (e.cv === undefined ? e.vs : e.cv) * 0.4 + 0.6) : 0; // braking takes about a third of a second's travel
   const wall = !e.hop && Math.abs(e.x - laneX(e.lane)) < 0.3 && blockerAt(laneX(e.lane), e, car ? brake + 1 : 1.6, coyote), stuck = !!wall;
   e.stuck = stuck && wall.type !== 'scaffold' ? (e.stuck || 0) + dt : 0;
-  if (coyote && e.stuck > 0.35 && !holdLine) { e.hop = e.hopDur = 0.8; e.hopH = 2.1; e.stuck = 0; return false; } // boxed in: leap the car (never the scaffolding)
+  if (coyote && e.stuck > 0.35 && !holdLine && !wall.drive && wall.type !== 'tram' && coyoteHop(e, wall, 0.75, 2.1)) { e.stuck = 0; return false; } // boxed in: leap the parked car (never the scaffolding, a streetcar or a car on the move)
   return stuck || (!e.hop && !!blockerAt(e.x, e, car ? brake : 0.8, coyote)); // still mid-sidestep: hold back rather than clip through
 }
 function zombie(lane, z, fast) { const d = dIndex(mapAt() - z); return add('zombie', lane, z, {fast, vs: (fast ? rnd(5, 7) : rnd(1, 2.2)) * (1 + 1.3 * clamp((S.dist - 600) / 2400, 0, 1)), top: d === 1 ? 0x3b4252 : pick(ZTOP), tie: d === 1}); }
@@ -2645,7 +2671,7 @@ function update(dt) {
       if (!e.howled && e.z > -78) { e.howled = true; if (!sfx('howl', {vol:1.1, pan:(e.x - P.x) / 8})) { tone(500, 0.5, 'sine', 0.05, 900); setTimeout(() => tone(880, 0.7, 'sine', 0.04, 560), 380); } toast('Coyotes on the street!'); }
       if (e.flee) { const t = e.ft = (e.ft || 0) + dt, go = clamp((t - 0.1) / 0.35, 0, 1), fv = e.flee * 9 * go; e.x += fv * dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-6 * dt); // knocked back and off its feet, then scrambles away
         e.mesh.position.x = e.x; e.mesh.position.y = 0.3 * Math.sin(Math.PI * clamp(t / 0.28, 0, 1)); e.mesh.rotation.y = Math.PI + Math.atan2(e.flee * 9, 0.6) * go; e.mesh.rotation.z = -e.flee * 0.9 * Math.exp(-5 * t) * Math.sin(t * 13); if (Math.abs(e.x) > 9) e.gone = true; }
-      else { const wait = roam(e, dt, true); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += e.vs * dt; e.mesh.rotation.y = Math.PI + clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 1)), -0.9, 0.9);
+      else { const wait = roam(e, dt, true); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += (e.hop ? e.hopV : e.vs) * dt; e.mesh.rotation.y = Math.PI + clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 1)), -0.9, 0.9);
         if (e.hop) { e.hop = Math.max(0, e.hop - dt); e.mesh.position.y = Math.sin(Math.PI * (1 - e.hop / (e.hopDur || 0.5))) * (e.hopH || 1.1); if (!e.hop) e.mesh.position.y = 0; } }
       if (e.mesh.userData.mix) { const a = play(e.mesh, 'Run'); if (a) a.timeScale = clamp(e.vs / 6, 0.75, 1.6) * (1 - 0.7 * (e.held || 0)); e.mesh.userData.mix.update(dt); }
       else { const u = e.mesh.userData, ph = S.t * 17 + e.ph; u.legs[0].rotation.x = Math.sin(ph) * 0.95; u.legs[1].rotation.x = Math.sin(ph + 0.5) * 0.95; u.legs[2].rotation.x = Math.sin(ph + 2.6) * 0.95; u.legs[3].rotation.x = Math.sin(ph + 3.1) * 0.95; u.body.position.y = Math.abs(Math.sin(ph)) * 0.07; u.body.rotation.x = Math.sin(ph) * 0.06; }
@@ -2687,6 +2713,7 @@ function update(dt) {
     else if (e.flee) continue;
     else if (P.inv <= 0) { e.hit = true; hurt(e.type === 'zombie' ? 36 : e.type === 'tram' ? 30 : e.type === 'coyote' ? 22 : 26, e.type === 'zombie' || e.type === 'coyote', e, v); if (S.mode !== 'play') break; }
   }
+  keepApart(dt);
   function hitPuck(e, s, y, v, mass, fur) { // everything a puck strike throws off, from the puck's own momentum; near ones hit harder on screen
     const near = clamp(1 + e.z / 45, 0.12, 1), sp = 46 + v, dx = clamp(e.x - s.x, -1, 1); impact(mass * (0.25 + 0.55 * near) * sp / 60, dx * 0.3, 0.012 + 0.06 * near * mass);
     burst(fur ? 'chip' : 'drop', fur ? 8 : 16 + 10 * near, e.x, y, e.z + 0.2, {v:[dx * 2, 1.6, -sp * 0.1], sp:2.6, s:fur ? [0.008, 0.022] : [0.008, 0.026], col:fur ? [0xb09468, 0x8a7350] : e.type === 'cyclist' ? PLASTIC.cyclist : GORE});
