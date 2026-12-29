@@ -62,5 +62,6 @@
 {"said": "Found by an eval: nothing may block all three lanes round a person", "eval": "union-obstacles", "checks": ["there is always a lane round a person"]},
 {"said": "For both jump and slide indicate how you can swipe up and down, like you have for shooting", "eval": "instructions", "checks": ["Jump says to swipe up", "Slide says to swipe down", "swiping up jumps", "swiping down slides"]},
 {"said": "Found while checking the above: on a phone the top of the start screen was cut off and could not be scrolled to", "eval": "instructions", "checks": ["the start screen opens at the top"]},
-{"said": "Also notice a lag at the beginning and some more just before you enter union station", "eval": "smooth", "checks": ["almost no shaders compiled between the start and the station", "no big model lands on the way", "lowering picture quality in a run compiles nothing"], "phone": 1}
+{"said": "Also notice a lag at the beginning and some more just before you enter union station", "eval": "smooth", "checks": ["almost no shaders compiled between the start and the station", "no big model lands on the way", "lowering picture quality in a run compiles nothing"], "phone": 1},
+{"said": "Work on a solution to host a shared leaderboard for the game", "eval": "shared-board", "checks": ["a real run is on the shared board", "another player on another device sees it", "one ticket counts once", "with the server down the game still plays"]}
 ]

@@ -8,6 +8,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - `hogtown-horde/index.html`: the whole game. Edit it directly. Sections are marked `/* ---------- name ---------- */`.
 - `hogtown-horde/models/*.json`: glTF, packed with gltfpack, binary inlined as base64. `img/`: textures and `CREDITS.md`. `audio/`: one sprite (`sfx.mp4` + `sfx.json`) and loops.
 - `hogtown-horde/tools/<thing>/`: the Blender or audio script and README that made each asset. Change the script, not the packed file.
+- `hogtown-horde/server/`: the shared leaderboard, a Cloudflare Worker and D1 database. `BOARD_URL` in `index.html` points to it; empty means scores stay on the device. Its limits follow the game's top speed and scoring: change them together.
 - `hogtown-horde/tests/`: the evals. `tests/EVALS.md` says what each one guards and which player complaint it came from.
 
 ## Working loop

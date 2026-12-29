@@ -27,6 +27,7 @@ async function open(o = {}) {
   await page.route('**/three.min.js', r => r.fulfill(o.draw !== false ? js('build/three.min.js') : { body: fs.readFileSync(path.join(THREE_DIR, 'build/three.min.js'), 'utf8') + ';(()=>{const W=THREE.WebGLRenderer;THREE.WebGLRenderer=function(o){const r=new W(o);r.render=()=>{};return r;};})();', contentType: 'application/javascript' }));
   await page.route('**/examples/js/**', r => r.fulfill(js('examples/js/' + r.request().url().split('/examples/js/')[1])));
   if (o.block) await page.route(u => o.block.test(u.pathname), r => r.abort());
+  await page.addInitScript(u => { window.__BOARD_URL = u; }, o.boardUrl || ''); // never the public leaderboard
   await page.addInitScript(o => {
     for (const k in o.storage) if (localStorage.getItem(k) === null) localStorage.setItem(k, o.storage[k]); if (o.start && localStorage.getItem('hogtown-start') === null) localStorage.setItem('hogtown-start', o.start);
     if (o.seed) { let s = o.seed; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -42,7 +43,7 @@ async function open(o = {}) {
     T.key = c => { dispatchEvent(new KeyboardEvent('keydown', { code: c })); dispatchEvent(new KeyboardEvent('keyup', { code: c })); };
   }, { storage: o.storage, start: o.start, seed: o.seed, hz: o.hz, draw: o.draw });
   if (o.goto !== false) { await page.goto(`http://127.0.0.1:${port}/index.html?${o.q}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.__hogtown, null, { polling: 50 }); }
-  return { page, errs, reqs, port, url: `http://127.0.0.1:${port}/index.html?${o.q}`, close: async () => { await browser.close(); server.close(); } };
+  return { origin: `http://127.0.0.1:${port}`, page, errs, reqs, port, url: `http://127.0.0.1:${port}/index.html?${o.q}`, close: async () => { await browser.close(); server.close(); } };
 }
 /* one eval file = one process. check() lines are collected, then printed as one JSON line for run.js */
 const checks = [], info = {};
