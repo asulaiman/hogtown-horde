@@ -63,6 +63,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 **Loading**
 - First run: about 8 MB compressed before it can start; the eval's limit is 11. Never add a file to `LOAD_FIRST` unless the first 300 m need it.
 - Never preload Union Station, or any other optional place. Fetch it on the way in, behind a loading screen.
+- Nothing may compile in a run: anything new on the street (a kind of foe, vehicle, effect) goes in the warm-up list in `firstLoad()`, and `smooth` must stay green. Never toggle a light's `castShadow` in a run: use `setQuality()`.
 - No big model may land in the middle of a run unqueued: use the normal loaders, which go through `LOAD`.
 
 ## Assets and licences

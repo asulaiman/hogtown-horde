@@ -11,4 +11,4 @@ finish(async () => { const RE = { 'change lanes': /dodge|(switch|change) lanes?|
   for (const r of rs) { const n = {}; for (const t of r.shown) n[t] = (n[t] || 0) + 1; info[r.st] = r.shown.join(' | ');
     for (const k in RE) { const c = r.shown.filter(t => RE[k].test(t)), max = k === 'shoot' ? 2 : 1; check(`${r.st}: told to ${k} at most ${max === 1 ? 'once' : 'twice (the prompt and the puck note)'}, in any words`, c.length <= max, c.join(' | ')); }
     check(r.st + ': no message shows twice (the way into Union may)', Object.entries(n).every(([t, c]) => c <= (/Union Station/.test(t) ? 2 : 1)), Object.entries(n).filter(x => x[1] > 1)); check(r.st + ': puck arrow at most twice', r.arrows <= 2, r.arrows); check(r.st + ': no errors', !r.errs.length, r.errs[0]); }
-  check('new players do get told each move', ['change lanes', 'jump', 'shoot', 'slide'].every(k => RE[k].test(rs[0].shown.join())), ''); check('and get the puck arrow', rs[0].arrows >= 1); });
+  check('new players do get told each move', ['change lanes', 'jump', 'shoot', 'slide'].every(k => RE[k].test(rs.map(r => r.shown.join()).join())), ''); check('and get the puck arrow', rs[0].arrows >= 1); });

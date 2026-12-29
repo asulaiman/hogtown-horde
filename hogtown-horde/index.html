@@ -269,24 +269,29 @@ let START = 'union'; try { const k = localStorage.getItem('hogtown-start'); if (
 
 /* ---------- loading: what the first run needs comes first, behind a progress bar. Everything else follows a piece at a time, so nothing big lands mid-run. Union Station is fetched and built only when the player goes in ---------- */
 const LOAD = {jobs:[], all:[], live:0, next:0, warm:false, far:() => true}; // far(): is the zoo still a long way off
-const LOAD_KB = {cars:2793, buildings:1716, runner:1349, cntower:1274, scaffold:1250, trees:983, street:852, tram:479, zoo:475, fixtures:212, coyote:139}; // rough sizes, for the bar only
-const LOAD_FIRST = new Set(['runner', 'coyote', 'rb_construction', 'rb_woman', 'zombie', 'zombie_chubby', 'buildings', 'cars', 'street', 'fixtures', 'scaffold', 'tram', 'trees', 'cntower']);
+const LOAD_KB = {cars:2793, buildings:1716, runner:1349, cntower:1274, bike:264, cyclist_commuter:1126, cyclist_courier:1040, wrecks:1081, scaffold:1250, trees:983, street:852, tram:479, zoo:475, fixtures:212, coyote:139}; // rough sizes, for the bar only
+const LOAD_FIRST = new Set(['runner', 'coyote', 'rb_construction', 'rb_woman', 'zombie', 'zombie_chubby', 'buildings', 'cars', 'street', 'fixtures', 'scaffold', 'tram', 'trees', 'cntower', 'bike', 'cyclist_courier', 'cyclist_commuter', 'wrecks']); // cyclists and wrecks turn up from 160 m
 const loadFirst = j => LOAD_FIRST.has(j.n) || /^street-/.test(j.n) || (START === 'east' && j.n === 'zoo') || (START === 'yonge' && /^yorkville/.test(j.n));
-const loadRank = j => /^(bike|cyclist)/.test(j.n) ? 0 : j.n === 'wrecks' ? 1 : j.w > 100 ? 2 : 3; // what shows up soonest first; shop photos are small and needed later
+const loadRank = j => j.w > 100 ? 0 : 1;
+const PHOTO_AT = {queen:2, chinatown:4, kensington:5, yorkville:6, uptown:9}; // shop photos: the district that needs them
 const loadWait = re => LOAD.all.some(j => !j.done && re.test(j.n));
-const loadHeld = j => j.n === 'zoo' && START !== 'east' && LOAD.far();
+// in a run: photos only as their district comes near, the zoo likewise, and the other zombie faces not before 600 m. On the menu, a pause or the game-over screen everything may come
+const loadHeld = j => { if (LS.gen) return !loadFirst(j); /* nothing half-arrived may land in the first metres */ if (j.n === 'zoo') return START !== 'east' && LOAD.far(12); if (S.mode !== 'play') return false; const at = PHOTO_AT[j.n.split('-')[0]]; return at !== undefined ? LOAD.far(at) : S.dist < 600; };
 const loadLeft = () => LOAD.all.some(j => !j.done && loadFirst(j)), loadPart = () => { let a = 0, b = 0; for (const j of LOAD.all) if (loadFirst(j)) { b += j.w; a += j.done ? j.w : Math.min(j.got, j.w * 0.95); } return b ? a / b : 1; };
 function loadJob(url, run) { const n = url.split('/').pop().replace(/\.\w+$/, ''), j = {n, w:LOAD_KB[n] || (/json$/.test(url) ? 1000 : 60), got:0, done:false, run}; LOAD.jobs.push(j); LOAD.all.push(j); }
 function pump() {
   for (;;) { const play = S.mode === 'play', lim = LOAD.jobs.some(loadFirst) ? 4 : play ? 1 : 2; if (LOAD.live >= lim) return;
     let i = LOAD.jobs.findIndex(loadFirst); if (i < 0) { if (Date.now() < LOAD.next) return; i = LOAD.jobs.reduce((b, j, k) => loadHeld(j) || (b >= 0 && loadRank(LOAD.jobs[b]) <= loadRank(j)) ? b : k, -1); } if (i < 0) return;
-    const j = LOAD.jobs.splice(i, 1)[0]; LOAD.live++; j.run(e => { if (e && e.loaded) j.got = e.loaded / 1024; }, () => { if (j.done) return; j.done = true; LOAD.live--; LOAD.next = Date.now() + (S.mode !== 'play' ? 60 : j.w > 100 ? 1500 : 300); setTimeout(pump, 0); }); }
+    const j = LOAD.jobs.splice(i, 1)[0]; LOAD.live++; j.run(e => { if (e && e.loaded) j.got = e.loaded / 1024; }, () => { if (j.done) return; j.done = true; LOAD.live--; LOAD.next = Date.now() + (S.mode !== 'play' ? 60 : j.w > 100 ? 6000 : 1200); setTimeout(pump, 0); }); }
 }
 setInterval(pump, 300); setTimeout(pump, 0);
+const TEX = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap'];
+LOAD.tex = new Set(); // textures waiting to go to the graphics card, one a frame, rather than all at once when first seen
+function loadUpload() { for (const t of LOAD.tex) { if (!t.image || !(t.image.width || t.image.naturalWidth)) continue; LOAD.tex.delete(t); renderer.initTexture(t); return; } }
 const gltfNow = T.GLTFLoader && T.GLTFLoader.prototype.load, texNow = T.TextureLoader.prototype.load;
-if (gltfNow) T.GLTFLoader.prototype.load = function (url, ok, prog, bad) { loadJob(url, (p, end) => gltfNow.call(this, url, gl => { try { ok(gl); } finally { end(); } }, p, e => { if (bad) bad(e); end(); })); };
+if (gltfNow) T.GLTFLoader.prototype.load = function (url, ok, prog, bad) { loadJob(url, (p, end) => gltfNow.call(this, url, gl => { try { ok(gl); gl.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) for (const k of TEX) if (m[k]) LOAD.tex.add(m[k]); }); } finally { end(); } }, p, e => { if (bad) bad(e); end(); })); };
 T.TextureLoader.prototype.load = function (url, ok, prog, bad) { if (!/^img\//.test(url)) return texNow.call(this, url, ok, prog, bad); // the glTF loader's own textures
-  const t = new T.Texture(); loadJob(url, (p, end) => new T.ImageLoader(this.manager).load(url, im => { t.image = im; t.format = /\.jpe?g$/.test(url) ? T.RGBFormat : T.RGBAFormat; t.needsUpdate = true; try { if (ok) ok(t); } finally { end(); } }, undefined, e => { if (bad) bad(e); end(); })); return t; };
+  const t = new T.Texture(); loadJob(url, (p, end) => new T.ImageLoader(this.manager).load(url, async im => { try { await im.decode(); } catch (e) {} LOAD.tex.add(t); t.image = im; t.format = /\.jpe?g$/.test(url) ? T.RGBFormat : T.RGBAFormat; t.needsUpdate = true; try { if (ok) ok(t); } finally { end(); } }, undefined, e => { if (bad) bad(e); end(); })); return t; };
 const LS = {gen:null, then:null}; // the loading screen: a generator does the work in 12 ms slices and yields how far it is; a negative number means wait for the next frame
 function loading(small, name, note, gen, then) { LS.gen = gen; LS.then = then; $('ldSmall').textContent = small; $('ldName').textContent = name; $('ldNote').textContent = note; $('ldFill').style.width = '0%'; $('ldBar').setAttribute('aria-valuenow', 0); $('load').hidden = false; }
 function loadTick() { const t = Date.now(); let r; do { r = LS.gen.next(); } while (!r.done && r.value >= 0 && Date.now() - t < 12);
@@ -294,11 +299,19 @@ function loadTick() { const t = Date.now(); let r; do { r = LS.gen.next(); } whi
   const f = LS.then; LS.gen = LS.then = null; f(); $('load').hidden = true; }
 function* warmUp(root, a, b) { // compile the shaders and upload the textures now, not when something first comes into view
   const tex = new Set(), vis = root.visible; root.visible = false; scene.add(root); const old = renderer.getRenderTarget(); if (composer) renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(old);
-  root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && t.image && (t.image.width || t.image.naturalWidth)) tex.add(t); } }); scene.remove(root); root.visible = vis;
+  root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) for (const k of TEX) { const t = m[k]; if (t && t.image && (t.image.width || t.image.naturalWidth)) tex.add(t); } }); scene.remove(root); root.visible = vis;
   let i = 0; for (const t of tex) { renderer.initTexture(t); yield a + (b - a) * ++i / tex.size; } }
-function* firstLoad() { const t0 = Date.now(); while (loadLeft() && Date.now() - t0 < 60000) yield -0.9 * loadPart();
-  if (!LOAD.warm) { LOAD.warm = true; const g = new T.Group(); for (const [t, o] of [['zombie', {}], ['zombie', {}], ['zombie', {}], ['coyote', {}], ['scaffold', {}], ['tram', {label:'501 Queen'}], ['barrier', {}], ['cone', {}], ['bin', {}], ['pit', {}], ['puck', {}], ['token', {}], ['coffee', {}], ...['suv', 'sedan', 'ev', 'compact', 'taxi', 'police'].map(k => ['car', {kind:k, col:0x3a3f46}])]) { try { g.add(build(t, o)); } catch (e) { console.warn('warm-up skipped ' + t, e); } yield 0.9; }
-    yield* warmUp(g, 0.92, 1); } }
+function* drawOnce(g, at) { // one real frame with everything in view: shadow, puddle and glow passes compile too. Then time a few, and settle the picture quality now: changing it in a run would stall it
+  const px = new Uint8Array(4), gl = renderer.getContext(), show = horde.map(h => h.visible), draw = () => { render(); horde.forEach(h => { h.visible = true; }); if (composer) composer.render(); else renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  const fx = [...crowns.map(c => c.m), ...PXK.map(k => PX[k].m)].map(m => [m, m.visible, m.count]), dc = dropMesh.count; dropMesh.count = 1; for (const [m] of fx) { m.visible = true; if (m.isInstancedMesh) m.count = 1; } { const s = new T.Sprite(puckArrow()); s.position.y = 2; g.add(s); }
+  g.children.forEach((c, i) => { c.position.set((i % 5 - 2) * 1.6, 0, -9 - i * 0.8); shadows(c); }); scene.add(g); const cull = []; scene.traverse(o => { if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } }); // the far trees too: the puddles meet them a few metres in
+  for (;;) { draw(); yield at; for (const o of cull) o.frustumCulled = true; g.visible = false; const t = Date.now(); for (let i = 0; i < 4; i++) draw(); const ms = (Date.now() - t) / 8; g.visible = true; for (const o of cull) o.frustumCulled = false; // draw() is two frames
+    if (ms < 30 || q.level >= 2) break; setQuality(q.level + 1, true); yield at; }
+  for (const o of cull) o.frustumCulled = true; scene.remove(g); dropMesh.count = dc; for (const [m, v, n] of fx) { m.visible = v; if (m.isInstancedMesh) m.count = n; } horde.forEach((h, i) => { h.visible = show[i]; }); yield at; }
+function* firstLoad() { const t0 = Date.now(); while ((loadLeft() || LOAD.live) && Date.now() - t0 < 60000) yield -0.9 * loadPart();
+  if (!LOAD.warm) { LOAD.warm = true; const g = new T.Group(); for (const [t, o] of [...ZVARS.filter(k => MODELS[k]).map(zk => ['zombie', {zk}]), ...(MODELS.cyc || []).map((c, rider) => ['cyclist', {dir:1, rider, col:0x2a6ea8, top:0xd8e020, helmet:0xe8e8e4}]), ['coyote', {}], ['scaffold', {}], ['tram', {label:'501 Queen'}], ['barrier', {}], ['cone', {}], ['bin', {}], ['pit', {}], ['puck', {}], ['token', {}], ['coffee', {}], ['gate', {}], ...Object.keys(MODELS.wrecks || {}).map(k => ['car', {wreck:k, kind:'wreck'}]), ...['suv', 'sedan', 'ev', 'compact', 'taxi', 'police'].map(k => ['car', {kind:k, col:0x3a3f46}])]) { try { g.add(build(t, o)); } catch (e) { console.warn('warm-up skipped ' + t, e); } yield 0.9; }
+    { const cut = []; g.traverse(o => { if (o.isSkinnedMesh && /_opacity/.test(o.material.name)) cut.push(o); }); for (const o of cut) { const m = o.clone(); m.material = o.material.clone(); m.material.alphaTest = 0; o.parent.add(m); } } // the later faces wear kit without cut-outs
+    yield* warmUp(g, 0.92, 0.97); yield* drawOnce(g, 0.98); } }
 
 const mapAt = () => S.dist + STARTS[START].from + S.shift; // S.dist is metres run, which sets score and difficulty; this is the place on the route
 
@@ -1843,7 +1856,7 @@ function build(type, o) {
       for (const dx of [-4.9, 4.9]) for (const y of [1.36, 2.9, 4.4]) cyl(g, 0.04, 1.2, pipe, dx, y, 0).rotation.x = Math.PI / 2;
       for (const dz of [-0.48, 0, 0.48]) box(g, 10.4, 0.07, 0.44, 0x8a6a3a, 0, 3.0, dz);
       const br = cyl(g, 0.035, 10.3, pipe, 0, 3.65, 0.6); br.rotation.z = 1.42; const b2 = cyl(g, 0.035, 10.3, pipe, 0, 3.65, -0.6); b2.rotation.z = -1.42; break; }
-    case 'zombie': { const zv = ZVARS.filter(k => MODELS[k]); if (!o.who && zv.length) { const zk = zv[Math.floor(Math.random() * zv.length)]; rigged(g, zk, (RBH[zk] || 1.8) * (zk.startsWith('rb_') ? 0.95 + Math.random() * 0.08 : 1), 0, ZOMBIE_FACE); play(g, o.fast && g.userData.act.Run_Arms ? 'Run_Arms' : o.fast ? 'Run' : 'Walk'); break; }
+    case 'zombie': { const zv = ZVARS.filter(k => MODELS[k]); if (!o.who && zv.length) { const zk = o.zk || zv[Math.floor(Math.random() * zv.length)]; rigged(g, zk, (RBH[zk] || 1.8) * (zk.startsWith('rb_') ? 0.95 + Math.random() * 0.08 : 1), 0, ZOMBIE_FACE); play(g, o.fast && g.userData.act.Run_Arms ? 'Run_Arms' : o.fast ? 'Run' : 'Walk'); break; }
       const w = o.who && WHO[o.who], z = person({zombie:true, who:o.who, skin:w ? w.skin : o.fast ? 0xa9b878 : 0x8a9c74, top:w ? w.top : o.top, legs:w ? w.legs : 0x2b2f3a, tie:o.tie || o.who === 'ford'}); z.rotation.y = Math.PI; g.add(z); g.userData.z = z;
       if (w) { const tg = nameTag(w.name); tg.position.y = o.who === 'chow' ? 2.15 : 2.4; g.add(tg); } break; }
     case 'coyote': if (MODELS.coyote) { rigged(g, 'coyote', 0, 2.3, COYOTE_FACE); play(g, 'Run'); break; } buildCoyote(g); g.rotation.y = Math.PI; g.scale.setScalar(2.2); break;
@@ -2069,7 +2082,7 @@ function buildCarModel(g, o, kind) {
 }
 function tinted(m, c) { const k = 't' + m.uuid + c; if (!mats[k]) { mats[k] = m.clone(); mats[k].color.copy(C(c)); } return mats[k]; }
 function buildCyclistModel(g, o) {
-  const R = MODELS.cyc[Math.floor(Math.random() * MODELS.cyc.length)], lean = new T.Group(), bike = MODELS.bike.clone(true), rider = T.SkeletonUtils.clone(R.scene); g.add(lean); lean.add(bike, rider);
+  const R = MODELS.cyc[o.rider !== undefined ? o.rider : Math.floor(Math.random() * MODELS.cyc.length)], lean = new T.Group(), bike = MODELS.bike.clone(true), rider = T.SkeletonUtils.clone(R.scene); g.add(lean); lean.add(bike, rider);
   bike.traverse(q => { if (q.isMesh && q.material.name === 'Frame') q.material = tinted(q.material, o.col || 0x2a6ea8); });
   rider.traverse(q => { if (!q.isMesh) return; const n = q.material.name; if (n === 'Helmet' && o.helmet) q.material = tinted(q.material, o.helmet); if (n === 'Bag' && o.top) q.material = tinted(q.material, o.top); });
   const seat = bike.getObjectByName('Seat'); if (seat) seat.position.addScaledVector(CYC_U, (R.ud.seat || CYC_SEAT0) - CYC_SEAT0);   // saddle height for this rider
@@ -2245,7 +2258,8 @@ function zombieLeap(e, dt) { // true while in the air
     for (const o of ents) { if (o.gone || o.fly || !leapable(o) || e.noLeap === o || Math.abs(o.x - e.x) > o.hw + 0.4) continue;
       const big = o.type === 'car', mid = rz(o) - e.z, d = mid - o.len / 2; if (d <= 0 || d > (big ? 1.2 : 0.55) + e.vs * 0.12) continue;
       const land = e.z + 2 * mid, bad = q => q !== e && q !== o && !q.gone && !(q.dead > 0) && !q.flee && (SOLID[q.type] || PICKUP[q.type]) && Math.abs(q.x - e.x) < q.hw + 0.4 && (q.type === 'scaffold' ? rz(q) > e.z - 1 && rz(q) < land + 2 : rz(q) + q.len / 2 > e.z + mid && rz(q) - q.len / 2 < land + (q.vs ? 1.6 : 0.9));
-      const h = (o.y1 > 0.2 ? o.y1 : 0.2) + (big ? 0.55 : 0.25), t = 2 * Math.sqrt(2 * h / 11) * rnd(0.95, 1.05), v = Math.max(e.vs, 2 * mid / t);
+      const u0 = d / (2 * mid), h = Math.max((o.y1 > 0.2 ? o.y1 : 0.2) + (big ? 0.55 : 0.25), Math.min(o.y1, 1.6) / (4 * u0 * (1 - u0))), t = 2 * Math.sqrt(2 * h / 11) * rnd(0.95, 1.05), v = Math.max(e.vs, 2 * mid / t);
+      if (h > (big ? 3.2 : 1.6)) { e.noLeap = o; continue; } // too close to clear the near edge
       if (-land < FX.v * (2 * mid / v + 0.35) && e.z < 3 || ents.some(bad)) { e.noLeap = o; continue; } // no room to come down, or the runner would get there first: go round or wait, as before
       e.leap = {t:0, T:2 * mid / v, h, v}; e.lv = 0;
       if (e.z > -45) sfx('grunt', {vol:0.45 / (1 - e.z * 0.05), rate:0.72, pan:(e.x - P.x) / 7}); break; }
@@ -2281,11 +2295,12 @@ function coyoteHop(e, o, min, h) { // springs from this side of o to the same di
   e.hop = e.hopDur = t; e.hopH = h; e.hopV = far / t; return true; }
 const BODY_L = {zombie:0.25, coyote:0.8};
 function keepApart(dt) { // last word each frame: nothing on foot ends up inside a vehicle. A moving car is held behind whoever is ahead of its bumper; anyone else is eased out by the shortest way
-  for (const o of ents) { if ((o.type !== 'car' && o.type !== 'tram' && o.type !== 'gate') || o.gone || o.fly) continue;
+  for (const o of ents) { const low = SOLID[o.type] === 2; if ((!low && o.type !== 'car' && o.type !== 'tram' && o.type !== 'gate') || o.gone || o.fly || o.hit) continue;
     for (const e of ents) { const L = BODY_L[e.type]; if (!L || e.gone || e.dead > 0 || e.rag || e.flee || e.hop || e.leap) continue;
       const dz = e.z - o.z, dx = e.x - o.x, pz = o.len / 2 + L + 0.08 - Math.abs(dz), px = o.hw + 0.28 - Math.abs(dx); if (pz <= 0 || px <= 0) continue;
+      if (low) { if (px < o.hw && !(e.type === 'zombie' && e.lv === 0)) { e.x += Math.min(px, 12 * dt) * (dx < 0 ? -1 : 1); e.mesh.position.x = e.x; } continue; } // sidestepping into a cone or barrier: stops at its edge until it can hop it
       if (o.drive && dz > 0 && pz < 1.4) { o.z -= pz; o.mesh.position.z = o.z; o.cv = Math.min(o.cv || 0, e.held > 0.5 ? 0 : e.vs * 0.9); continue; }
-      if (px < pz) { const s = Math.min(px, 5 * dt) * (dx < 0 ? -1 : 1); if (Math.abs(e.x + s) < 6.3) { e.x += s; e.mesh.position.x = e.x; } } // shoulder to shoulder: slides along the side
+      if (px < pz) { const s = Math.min(px, 12 * dt) * (dx < 0 ? -1 : 1); if (Math.abs(e.x + s) < 6.3) { e.x += s; e.mesh.position.x = e.x; } } // shoulder to shoulder: slides along the side
       else { e.z += Math.min(pz, 5 * dt) * (dz < 0 ? -1 : 1); e.mesh.position.z = e.z; } } } }
 function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Returns true when it has to wait.
   const coyote = kind === true, car = kind === 'car', k = clamp((S.dist - 600) / 2400, 0, 1), ahead = car ? Math.max(8, e.vs * 1.4) : coyote ? 5 : 3, x0 = e.x, lo = car ? 0 : -1, hi = car ? 2 : 3;
@@ -3063,6 +3078,10 @@ const fogCol = new T.Color(), BLINK_ON = C(0xffb347, 5), BLINK_OFF = C(0x6b4a1c)
 const hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 const puckEls = []; for (let k = 0; k < 9; k++) { const s = document.createElement('s'); $('hPucks').appendChild(s); puckEls.push(s); }
+// picture quality steps down when frames take over 33 ms. Switching a light's shadow off makes three.js rebuild every lit material, so in a run the shadow maps are emptied and left alone instead
+function setQuality(level, quiet) { q.level = level;
+  if (level === 1) { if (quiet) moonLight.castShadow = lamps[0].castShadow = false; else { renderer.shadowMap.needsUpdate = true; renderer.shadowMap.render([moonLight, lamps[0]], new T.Scene(), camera); renderer.shadowMap.autoUpdate = false; } pxCap = 1; reflEvery = 2; reflDiv = 4; resize(); }
+  else if (level === 2) { if (bloom) bloom.enabled = false; roadU.uReflOn.value = 0; } else lampsOn = false; }
 function render() {
   // district colour, cross-faded over the last 10% of each district
   const d = dIndex(mapAt()), f = ((mapAt() % DLEN) + DLEN) % DLEN / DLEN, t = clamp((f - 0.9) / 0.1, 0, 1), a = DISTRICTS[d].sky, b = DISTRICTS[(d + 1) % NDIST].sky;
@@ -3117,9 +3136,9 @@ let last = performance.now();
 const q = {t:0, n:0, level:0};
 function frame(ts) {
   const raw = Math.max(0, (ts - last) / 1000), dt = Math.min(0.033, raw); last = ts;
-  if (LS.gen) { loadTick(); requestAnimationFrame(frame); return; }
+  if (LS.gen) { loadTick(); requestAnimationFrame(frame); return; } if (S.mode !== 'title' || !LOAD.live) loadUpload();
   // step the detail down if this device cannot hold a smooth frame rate
-  if (S.mode === 'play' && raw < 0.5) { q.t += raw; q.n++; if (q.n >= 90) { if (q.t / q.n > 1 / 30 && q.level < 3) { q.level++; if (q.level === 1) { moonLight.castShadow = false; lamps[0].castShadow = false; pxCap = 1; reflEvery = 2; reflDiv = 4; resize(); } else if (q.level === 2) { if (bloom) bloom.enabled = false; roadU.uReflOn.value = 0; } else lampsOn = false; } q.t = 0; q.n = 0; } }
+  if (S.mode === 'play' && raw < 0.5) { q.t += raw; q.n++; if (q.n >= 90) { if (q.t / q.n > 1 / 30 && q.level < 3) setQuality(q.level + 1); q.t = 0; q.n = 0; } }
   FX.q = [1, 0.6, 0.35, 0.2][q.level] * (COARSE ? 0.7 : 1); mistPts.material.uniforms.uPx.value = cv.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   update(dt * timeScale(dt)); audioTick(); if (S.mode !== 'title' || !LOAD.live || !(frame.n = ((frame.n || 0) + 1) % 3)) render(); requestAnimationFrame(frame); // the street behind the menu draws every third frame while files arrive
 }
@@ -3179,10 +3198,10 @@ $('mute').addEventListener('click', e => { S.muted = !S.muted; if (out) out.gain
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') togglePause(); });
 
 // test hook: lets an automated check read state and jump ahead
-window.__hogtown = {scene, camera, DISTRICTS, MODELS, MOVES, S, P, IN, ROOMS, LOAD, LB, loading:() => !!LS.gen, loadLeft, seen:SEEN, layers: () => ({pulse:SND.pulse && +SND.pulse.gain.value.toFixed(2), hats:SND.hats && +SND.hats.gain.value.toFixed(2), wind:SND.wind && +SND.wind.gain.value.toFixed(3), lowpass:musLp && Math.round(musLp.frequency.value)}), FX, CAM, BODY, COMBO, PX, q, mist, impact, style, sfx, vents: () => vents, snd: () => ({bufs:Object.keys(SND.buf), plays:SND.n, ctx:ac && ac.state, amb:SND.amb && +SND.amb.gain.value.toFixed(2), horde:SND.horde && +SND.horde.gain.value.toFixed(2), drone:SND.drone && +SND.drone.gain.value.toFixed(2), drums:SND.drums && +SND.drums.gain.value.toFixed(2)}), inPuddle, add, splash:(x, z, k, sl) => footSplash(x, z, k || 1, sl), drops:() => drops.length, splashes:() => footSplash.n || 0, crowns:() => crowns.map(c => [c.m.visible, +c.t.toFixed(3), c.m.position.toArray().map(v => +v.toFixed(2)), +c.m.material.uniforms.uR.value.toFixed(3), +c.m.material.uniforms.uH.value.toFixed(3)]), rip:ripU, refl:roadU.uReflOn, slide, jump, blockerAt, roam, shoot, runner: () => !!RUN, rig: () => RUN, horde, models: () => Object.keys(MODELS).concat(EZT ? ["trees"] : []).concat(RUN ? ["runner"] : []), kerb: () => ({clutter:clutter.filter(q => q.g.visible).length, props:props.filter(q => q.g.visible).length, reach:buildings.map(b => +(b.reach || 0).toFixed(2))}), info: () => { const i = renderer.info.render; return {calls:i.calls, tris:i.triangles}; }, treeProps: () => props.filter(q => { let f = false; q.g.traverse(o => { if (o.material === leafMat) f = true; }); return f; }).map(q => [q.g.position.x, q.g.position.z, q.g.visible]), ents: () => ents, reskin: () => { buildings.forEach(skin); inters.forEach(setInter); }};
+window.__hogtown = {setQuality, renderer, scene, camera, DISTRICTS, MODELS, MOVES, S, P, IN, ROOMS, LOAD, LB, loading:() => !!LS.gen, loadLeft, seen:SEEN, layers: () => ({pulse:SND.pulse && +SND.pulse.gain.value.toFixed(2), hats:SND.hats && +SND.hats.gain.value.toFixed(2), wind:SND.wind && +SND.wind.gain.value.toFixed(3), lowpass:musLp && Math.round(musLp.frequency.value)}), FX, CAM, BODY, COMBO, PX, q, mist, impact, style, sfx, vents: () => vents, snd: () => ({bufs:Object.keys(SND.buf), plays:SND.n, ctx:ac && ac.state, amb:SND.amb && +SND.amb.gain.value.toFixed(2), horde:SND.horde && +SND.horde.gain.value.toFixed(2), drone:SND.drone && +SND.drone.gain.value.toFixed(2), drums:SND.drums && +SND.drums.gain.value.toFixed(2)}), inPuddle, add, splash:(x, z, k, sl) => footSplash(x, z, k || 1, sl), drops:() => drops.length, splashes:() => footSplash.n || 0, crowns:() => crowns.map(c => [c.m.visible, +c.t.toFixed(3), c.m.position.toArray().map(v => +v.toFixed(2)), +c.m.material.uniforms.uR.value.toFixed(3), +c.m.material.uniforms.uH.value.toFixed(3)]), rip:ripU, refl:roadU.uReflOn, slide, jump, blockerAt, roam, shoot, runner: () => !!RUN, rig: () => RUN, horde, models: () => Object.keys(MODELS).concat(EZT ? ["trees"] : []).concat(RUN ? ["runner"] : []), kerb: () => ({clutter:clutter.filter(q => q.g.visible).length, props:props.filter(q => q.g.visible).length, reach:buildings.map(b => +(b.reach || 0).toFixed(2))}), info: () => { const i = renderer.info.render; return {calls:i.calls, tris:i.triangles}; }, treeProps: () => props.filter(q => { let f = false; q.g.traverse(o => { if (o.material === leafMat) f = true; }); return f; }).map(q => [q.g.position.x, q.g.position.z, q.g.visible]), ents: () => ents, reskin: () => { buildings.forEach(skin); inters.forEach(setInter); }};
 
 IN.sort(); resize(); for (const b of buildings) skin(b);
-LOAD.far = () => { const L = NDIST * DLEN, z = DISTRICTS.findIndex(d => d.name === 'Toronto Zoo') * DLEN; return ((z - mapAt()) % L + L) % L > 900 && dIndex(mapAt()) !== z / DLEN; };
+LOAD.far = d => { const L = NDIST * DLEN, z = d * DLEN; return ((z - mapAt()) % L + L) % L > 800 && dIndex(mapAt()) !== d; };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const k in signTex) delete signTex[k]; for (const k in storeTex) delete storeTex[k]; makeBoards(); buildings.forEach(skin); inters.forEach(setInter); });
 requestAnimationFrame(frame);
 })();
