@@ -126,3 +126,28 @@ The game uses Freesound's high-quality previews, cut, looped, levelled and encod
 | [877282](https://freesound.org/s/877282/) | cinematic_drum_loop_shortsword_140 | harrisonlace | music: chase drums (rise as the horde closes in) |
 | [725225](https://freesound.org/s/725225/) | Plucked Horror Stinger | zombieallen | game-over stinger |
 | [735365](https://freesound.org/s/735365/) | Small Dog Cry | haulaway | coyote yelp when hit |
+
+## Union Station interior
+
+The rooms are original geometry, modelled from these photographs on Wikimedia Commons.
+
+| Photograph | By | Licence | Use |
+| --- | --- | --- | --- |
+| [The Great Hall at Toronto Union Station, April 3 2026.jpg](https://commons.wikimedia.org/wiki/File:The_Great_Hall_at_Toronto_Union_Station%2C_April_3_2026.jpg) | Dillan Payne | CC BY-SA 4.0 | `union-vault.jpg`: cropped, straightened, evened out and made to tile. That file is shared under CC BY-SA 4.0 too |
+| [Saskatoon Winnipeg Port Arthur (3075964188).jpg](https://commons.wikimedia.org/wiki/File:Saskatoon_Winnipeg_Port_Arthur_%283075964188%29.jpg) | Rick Harris from Toronto, Ontario, Canada | CC BY-SA 2.0 | `union-stone.jpg`: cropped, straightened, recoloured and made to tile. That file is shared under CC BY-SA 2.0 too |
+| [The Great Hall at Union Station, May 23 2026.jpg](https://commons.wikimedia.org/wiki/File:The_Great_Hall_at_Union_Station%2C_May_23_2026.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Main Hall of Union Station in Toronto.jpg](https://commons.wikimedia.org/wiki/File:Main_Hall_of_Union_Station_in_Toronto.jpg) | Kosboot | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Inside Union Station - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Inside_Union_Station_-_panoramio.jpg) | Eric Marshall | CC BY 3.0 | looked at while modelling; no part of it is in the game |
+| [Pillars Union (3075954728).jpg](https://commons.wikimedia.org/wiki/File:Pillars_Union_%283075954728%29.jpg) | Rick Harris from Toronto, Ontario, Canada | CC BY-SA 2.0 | looked at while modelling; no part of it is in the game |
+| [Toronto - Union Station (6264505207).jpg](https://commons.wikimedia.org/wiki/File:Toronto_-_Union_Station_%286264505207%29.jpg) | IngolfBLN | CC BY-SA 2.0 | looked at while modelling; no part of it is in the game |
+| [Union Station, Toronto, Ontario, 2025-08-25 11.jpg](https://commons.wikimedia.org/wiki/File:Union_Station%2C_Toronto%2C_Ontario%2C_2025-08-25_11.jpg) | Chris Woodrich | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Union Station, Toronto, Ontario, 2025-08-25 12.jpg](https://commons.wikimedia.org/wiki/File:Union_Station%2C_Toronto%2C_Ontario%2C_2025-08-25_12.jpg) | Chris Woodrich | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Union Station, Toronto, Ontario, 2025-08-25 13.jpg](https://commons.wikimedia.org/wiki/File:Union_Station%2C_Toronto%2C_Ontario%2C_2025-08-25_13.jpg) | Chris Woodrich | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Union Station York Concourse, December 13 2025 (01).jpg](https://commons.wikimedia.org/wiki/File:Union_Station_York_Concourse%2C_December_13_2025_%2801%29.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Union Station's York Concourse (16658457334).jpg](https://commons.wikimedia.org/wiki/File:Union_Station%27s_York_Concourse_%2816658457334%29.jpg) | JasonParis from Toronto, Canada | CC BY 2.0 | looked at while modelling; no part of it is in the game |
+| [Union Station's York Concourse (17280910885).jpg](https://commons.wikimedia.org/wiki/File:Union_Station%27s_York_Concourse_%2817280910885%29.jpg) | JasonParis from Toronto, Canada | CC BY 2.0 | looked at while modelling; no part of it is in the game |
+| [Toronto Union Food Court.jpg](https://commons.wikimedia.org/wiki/File:Toronto_Union_Food_Court.jpg) | Transportfan70 | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Bay Concourse at Union Station, January 26 2026 (02).jpg](https://commons.wikimedia.org/wiki/File:Bay_Concourse_at_Union_Station%2C_January_26_2026_%2802%29.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Bay Concourse at Union Station, May 23 2026 (01).jpg](https://commons.wikimedia.org/wiki/File:Bay_Concourse_at_Union_Station%2C_May_23_2026_%2801%29.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Union Station Bay Concourse, November 15 2025.jpg](https://commons.wikimedia.org/wiki/File:Union_Station_Bay_Concourse%2C_November_15_2025.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+| [Departure Boards at Union Station Toronto, December 17 2026.jpg](https://commons.wikimedia.org/wiki/File:Departure_Boards_at_Union_Station_Toronto%2C_December_17_2026.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
