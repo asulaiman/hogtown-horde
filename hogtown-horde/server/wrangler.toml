@@ -2,6 +2,7 @@ name = "hogtown-board"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+preview_urls = false
 
 [vars]
 ORIGINS = "https://asulaiman.github.io"
@@ -9,7 +10,14 @@ ORIGINS = "https://asulaiman.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "hogtown-board"
-database_id = "00000000-0000-0000-0000-000000000000" # printed by: npx wrangler d1 create hogtown-board
+database_id = "dbe23e89-e01f-4fa0-99aa-20b80818fcb8" # an id, not a secret
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false # errors only: request logs would keep addresses
 
 [triggers]
 crons = ["17 7 * * *"] # clears old tickets and counters

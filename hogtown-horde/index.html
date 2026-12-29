@@ -2813,9 +2813,9 @@ function hurt(dmg, bite, e, v) { // the lead you lose is fixed by what you hit; 
 }
 /* ---------- player name and leaderboard: shared through the artifact's database where possible, always kept on this device too ---------- */
 const LB = {db:null, uid:null, docs:[], mine:null, local:[], live:false, state:'local', reason:'', writing:Promise.resolve(), last:null};
-// The public board: server/worker.js on Cloudflare. Leave BOARD_URL empty and scores stay on the device. Only the name, score, distance, place and time are sent, with a random id so that each player has one row
-const BOARD_URL = '';
-const WEB = {url:'__BOARD_URL' in window ? window.__BOARD_URL : BOARD_URL, id:'', ticket:null, rows:[], live:false, rank:0};
+// The public board: server/worker.js on Cloudflare. Used on the public site only: anywhere else, or with BOARD_URL empty, scores stay on the device. Only the name, score, distance, place and time are sent, with a random id so that each player has one row
+const BOARD_URL = 'https://hogtown-board.hogtown-horde.workers.dev';
+const WEB = {url:'__BOARD_URL' in window ? window.__BOARD_URL : /\.github\.io$/.test(location.hostname) ? BOARD_URL : '', id:'', ticket:null, rows:[], live:false, rank:0};
 const webAsk = async (path, body) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(WEB.url + path, {signal:c.signal, method:body ? 'POST' : 'GET', headers:body ? {'Content-Type':'application/json'} : {}, body:body && JSON.stringify(body)}), j = await r.json(); if (!r.ok) throw new Error(j.error || 'server'); return j; } finally { clearTimeout(t); } };
 function webBoard(rows) { WEB.rows = (Array.isArray(rows) ? rows : []).filter(okRun).map(r => asEntry(Object.assign({}, r, {where:r.place}), 'web')); WEB.live = true; LB.live = false; }
 function webStart() { if (!WEB.url) return; const get = () => webAsk('/start', {}).then(j => j.ticket), t = WEB.ticket = get().catch(() => new Promise(r => setTimeout(r, 2500)).then(get)); t.catch(() => {}); } // the server notes when the run began
