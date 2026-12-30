@@ -1,0 +1,9 @@
+// "Limit the distance a puck can travel". Follows the puck on screen, at 60 and 30 frames a second
+const { open, check, info, finish } = require('../lib');
+const go = async hz => { const g = await open({ hz, seed: 6 }), r = await g.page.evaluate(async () => { await T.play('union'); const g = __hogtown, S = g.S, P = g.P;
+    const shot = z => { for (const e of g.ents()) e.gone = true; S.nextRow = 1e9; S.goIn = false; P.lane = 1; P.inv = 1e9; S.gap = 90; S.dist = 3000; T.step(90); S.pucks = 3; S.cool = 0; const n0 = new Set(g.shots()), foe = z && g.add('zombie', 1, z, { vs: 0, lurk: { z: -999 } }), k = S.kills; g.shoot(); let s, far = 0, low = 9, hitAt = null, over = 0;
+      for (let i = 0; i < 400; i++) { S.gap = 90; T.step(); if (foe) foe.x = 0; if (S.kills > k && hitAt === null) hitAt = Math.round(foe.z); s = s || g.shots().find(s => !n0.has(s)); if (!s || !g.shots().includes(s)) continue; const p = s.m.position; far = Math.min(far, p.z); if (p.z < 2) low = Math.min(low, p.y); if (foe && p.y < 0.06 && !(foe.dead > 0) && Math.abs(foe.z - p.z) < 1) over++; }
+      return { far: Math.round(-far), low: +low.toFixed(2), killed: S.kills - k, hitAt, over }; };
+    return { clear: shot(0), near: shot(-35), beyond: [-85, -100, -120].map(shot) }; }); r.errs = g.errs; await g.close(); return r; };
+finish(async () => { for (const [hz, r] of await Promise.all([60, 30].map(async hz => [hz, await go(hz)]))) { const t = ` (${hz} frames a second)`; info[hz] = r;
+  check('a puck drops to the road within 55 m' + t, r.clear.far <= 55 && r.clear.far >= 40 && r.clear.low < 0.06, r.clear); check('a zombie out of reach is not hit' + t, r.beyond.every(b => !b.killed), r.beyond); check('one in reach still is' + t, r.near.killed === 1, r.near); check('no errors' + t, !r.errs.length, r.errs[0]); } });

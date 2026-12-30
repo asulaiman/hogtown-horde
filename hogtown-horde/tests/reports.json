@@ -70,5 +70,6 @@
 {"said": "Do all 3 (new mechanics, 2 of 3: risky token lines)", "eval": "risk", "checks": ["each leads at something parked, beside an open lane", "take a whole line", "staying in the lane is a crash", "a toonie pays three tokens"], "eye": 5},
 {"said": "Do all 3 (new mechanics, 3 of 3: quiet stretches, then surges)", "eval": "pacing", "checks": ["nothing to dodge is put in the quiet stretch", "at least 3.5 s without an obstacle", "the surge is busier than the middle", "the music eases off"]},
 {"said": "Plays too easy now. The coyotes come in a straight line making them easy to dodge they should be more spread out hunting in packs", "eval": "pack", "checks": ["hunt in packs", "few packs come in single file", "others in the lane you would step into", "never a wall"]},
-{"said": "When you get hit you should lose a puck make that visible", "eval": "lose-puck", "checks": ["every kind of hit costs one puck", "a puck is seen to fly off", "the counter shows the loss"]}
+{"said": "When you get hit you should lose a puck make that visible", "eval": "lose-puck", "checks": ["every kind of hit costs one puck", "a puck is seen to fly off", "the counter shows the loss"]},
+{"said": "Limit the distance a puck can travel", "eval": "range", "checks": ["drops to the road within 55 m", "out of reach is not hit", "in reach still is"]}
 ]
