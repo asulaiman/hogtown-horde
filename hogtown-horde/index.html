@@ -3067,7 +3067,7 @@ function update(dt) {
   if (S.target && !S.beat && score() > S.target) { S.beat = true; FX.punch = 1; if (!sfx('chime', {vol:0.6, rate:1.5, vary:0})) tone(880, 0.25, 'triangle', 0.06, 1320); } // past your best: heard once, and the score turns amber
   { const p = paceAt(0); if (p !== S.pace) { S.pace = p; if (p > 0) sfx('hordeSwell', {vol:0.4, vary:0}); } } // the horde is heard as the surge begins; the music follows S.pace
   S.sinceHit += dt; S.cool -= dt; S.banner -= dt;
-  if (S.sinceHit > 1.6) S.gap = Math.min(100, S.gap + lerp(3.2, 1.8, Math.min(1, S.dist / 1500)) * dt);
+  if (S.sinceHit > 1.6) S.gap = Math.min(100, S.gap + lerp(3.2, 0.9, Math.min(1, S.dist / 3000)) * dt); // slower the further you get: it used to stop falling at 1.8, and the lead healed faster than hits took it
   const dn = IN.on ? 1000 + IN.sec : Math.floor(mapAt() / DLEN); if (dn !== S.lastD) { if (S.lastD >= 0 && !sfx('chime', {vol:0.45, vary:0})) tone(660, 0.18, 'triangle', 0.05, 990); S.lastD = dn; S.banner = 2.8; }
 
   // player
