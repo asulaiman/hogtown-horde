@@ -45,7 +45,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - Places must look like the actual place. Check against photos first.
 
 **Behaviour**
-- Nothing passes through anything: not foes through pucks, cups, tokens, posts, cars or belongings; not cars through Tim Hortons cups (they stop or steer round).
+- Nothing passes through anything: not foes through pucks, cups, tokens, posts, cars or belongings; not cars through Tim Hortons cups (they stop or steer round). A shot puck stops at the first solid thing, drops to the road, and does not reach a foe behind it; `puckWall()` measures the thing as drawn, not its forgiving hit box.
 - Zombies jump over low obstacles and duck under scaffolding. They do not walk round.
 - Coyotes never get stuck. Cyclists can be knocked off with a puck, with a real fall and a points bonus.
 - There is always a way through every row.
@@ -65,6 +65,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - First run: about 8 MB compressed before it can start; the eval's limit is 11. Never add a file to `LOAD_FIRST` unless the first 300 m need it.
 - Never preload Union Station, or any other optional place. Fetch it on the way in, behind a loading screen.
 - Nothing may compile in a run: anything new on the street (a kind of foe, vehicle, effect) goes in the warm-up list in `firstLoad()`, and `smooth` must stay green. Never toggle a light's `castShadow` in a run: use `setQuality()`.
+- A phone cannot hold the street and Union Station at once: `IN.park()` and `IN.unpark()` swap their textures in graphics memory, and `union-phone` holds the budget. If the browser drops the graphics, `regain()` rebuilds them and the run carries on.
 - No big model may land in the middle of a run unqueued: use the normal loaders, which go through `LOAD`.
 
 ## Assets and licences
