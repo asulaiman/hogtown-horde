@@ -2951,7 +2951,7 @@ function puckWall(s, z0, dt, dz) { // the nearest solid thing the puck has reach
   return hit; }
 function dropPuck(s, o) { // knocked down: it springs back off the face, tumbles, and lies on the road. Off a person's things it only drops
   const x = s.m.position.x, near = clamp(1 + s.wz / 60, 0.15, 1), pan = (x - P.x) / 7, soft = o.person, metal = !soft && (o.type === 'car' || o.type === 'tram' || o.type === 'scaffold'); s.z = s.wz + PUCK_R + 0.04; s.m.position.z = s.z; s.m.scale.set(1, 1, 1);
-  s.down = soft ? {vx:0, vy:0.4, vz:0.3, w:2} : {vx:rnd(-1.6, 1.6), vy:rnd(1.4, 2.8), vz:rnd(3, 5) + (o.drive ? o.cv === undefined ? o.vs : o.cv : 0), w:rnd(9, 16)};
+  s.down = soft ? {vx:0, vy:0.4, vz:0.3, w:2} : {vx:rnd(-1.6, 1.6), vy:o.drive ? rnd(0.4, 1.1) : rnd(1.4, 2.8), vz:rnd(3, 5) + (o.drive ? o.cv === undefined ? o.vs : o.cv : 0), w:rnd(9, 16)};
   if (soft) { sfx('step', {vol:0.3 * near, pan}); return; }
   if (metal) burst('spark', 9, x, s.y, s.z, {v:[0, 1.2, 2.5], sp:2.4, s:[0.008, 0.015], col:[0xffc070, 0xffe0b0], life:0.35});
   if (!o.look) burst('chip', 5, x, s.y, s.z, {v:[0, 1.4, 2], sp:1.6, s:[0.01, 0.026], col:PLASTIC[o.type] || PLASTIC.pit, life:0.7});
