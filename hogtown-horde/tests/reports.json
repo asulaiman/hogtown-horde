@@ -72,5 +72,6 @@
 {"said": "Plays too easy now. The coyotes come in a straight line making them easy to dodge they should be more spread out hunting in packs", "eval": "pack", "checks": ["hunt in packs", "few packs come in single file", "others in the lane you would step into", "never a wall"]},
 {"said": "When you get hit you should lose a puck make that visible", "eval": "lose-puck", "checks": ["every kind of hit costs one puck", "a puck is seen to fly off", "the counter shows the loss"]},
 {"said": "Limit the distance a puck can travel", "eval": "range", "checks": ["drops to the road within 55 m", "out of reach is not hit", "in reach still is"]},
-{"said": "Long tap to generate power that is used to fire the puck dont offer up max power via just a tap", "eval": "charge", "checks": ["a tap is a weak shot", "the longer the hold the further", "nothing fires until it is let go", "a bar shows the power", "a quick swipe does not shoot", "steer while holding"], "phone": 5}
+{"said": "Long tap to generate power that is used to fire the puck dont offer up max power via just a tap", "eval": "charge", "checks": ["a tap is a weak shot", "the longer the hold the further", "nothing fires until it is let go", "a bar shows the power", "a quick swipe does not shoot", "steer while holding"], "phone": 5},
+{"said": "Tim hortons cup supply should become sparser as you progress through", "eval": "cups", "checks": ["fewer cups at 2.5 km than at the start", "at most 45% as many past 5 km", "but they never run out"]}
 ]
