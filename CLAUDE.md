@@ -45,7 +45,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - Places must look like the actual place. Check against photos first.
 
 **Behaviour**
-- Nothing passes through anything: not foes through pucks, cups, tokens, posts, cars or belongings; not cars through Tim Hortons cups (they stop or steer round).
+- Nothing passes through anything: not foes through pucks, cups, tokens, posts, cars or belongings; not cars through Tim Hortons cups (they stop or steer round). A shot puck stops at the first solid thing, drops to the road, and does not reach a foe behind it; `puckWall()` measures the thing as drawn, not its forgiving hit box.
 - Zombies jump over low obstacles and duck under scaffolding. They do not walk round.
 - Coyotes never get stuck. Cyclists can be knocked off with a puck, with a real fall and a points bonus.
 - There is always a way through every row.
