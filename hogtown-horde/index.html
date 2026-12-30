@@ -30,7 +30,7 @@ body{
 [hidden]{display:none!important}
 .app{height:100%;display:flex;flex-direction:column;gap:12px;align-items:center;position:relative}
 .stage{flex:1 1 0;min-height:0;width:100%;position:relative;overflow:hidden;box-shadow:0 0 0 1px var(--rail)}
-canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--night)}
+canvas{display:block;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;background:var(--night)}
 .hud{position:absolute;inset:0;pointer-events:none;font-family:var(--display);text-transform:uppercase}
 .hud > *{position:absolute}
 .dist{top:8px;left:14px;display:flex;flex-direction:column}
@@ -53,6 +53,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .lead i{display:block;height:10px;background:var(--rail)}
 .lead i u{display:block;height:100%;background:var(--sodium);width:70%}
 .lead.low{color:#ff6a5c}.lead.low i u{background:var(--ttc)}
+.power{width:92px;height:9px;margin-left:-46px;background:#0a111ccc;outline:2px solid #0a111ccc}.power u{display:block;height:100%;background:var(--sodium);transform-origin:0 50%}.power.full{outline-color:var(--sodium)}.power.full u{background:#fff}
 .pucks{right:10px}
 .pucks p{margin:0;display:flex;gap:4px}
 .pucks p s{width:11px;height:10px;border-radius:3px;background:var(--rail)}
@@ -72,7 +73,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .pad button{
   flex:1.4;min-width:0;height:72px;font:800 19px var(--display);letter-spacing:.04em;text-transform:uppercase;
   background:var(--asphalt);color:var(--bone);border:2px solid #3a4a6a;touch-action:none;padding:0;
-  -webkit-user-select:none;user-select:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
 }
 .pad button.side{flex:1;font-size:24px}
 .pad button.go{background:var(--ttc);border-color:var(--ttc)}
@@ -158,6 +159,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
         <div class="enter" id="hEnter"></div>
       </div>
       <div class="hint" id="hHint" hidden></div>
+      <div class="power" id="hPower" hidden><u id="hPowerFill"></u></div>
       <div class="meter lead" id="hLead"><div>Lead on the horde <b id="hGap">21 m</b></div><i><u id="hBar"></u></i></div>
       <div class="meter pucks">Pucks<p id="hPucks"></p><b class="less" id="hLess" aria-hidden="true">−1 puck</b></div>
     </div>
@@ -187,7 +189,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
         <dt>Switch lanes</dt><dd>Left and Right, or A and D. Swipe sideways on a phone.</dd>
         <dt>Jump</dt><dd>Space or Up. Swipe up on a phone. Do it again in the air for extra height.</dd>
         <dt>Slide</dt><dd>Down or S, to get under scaffolding. Swipe down on a phone.</dd>
-        <dt>Shoot</dt><dd>F or X. Slapshots a puck down your lane. Tap on a phone.</dd>
+        <dt>Shoot</dt><dd>Hold F or X to build power, let go to shoot. Hold or tap on a phone. A tap only goes a short way.</dd>
         <dt>Watch for</dt><dd>Coyotes (jump or shoot), cyclists crossing (switch lanes, or knock them off with a puck), and a few famous zombies a puck only stuns.</dd>
         <dt>Pick up</dt><dd>Pucks for ammo, a Tim Hortons coffee to pull away, tokens for points. Toonies are worth three tokens, but they lead straight into trouble.</dd>
       </dl>
@@ -270,7 +272,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 /* ---------- state ---------- */
 const S = {mode:'title', t:0, dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, tokens:0,
            bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, target:0, beat:false, pace:0, calmL:1, muted:false};
-const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0, vx:0, mo:0};
+const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, chg:-1, chgBy:'', power:1, power2:1, phase:0, vx:0, mo:0};
 let ents = [], shots = [];
 try { S.best = +localStorage.getItem('hogtown-best') || 0; } catch (e) {}
 const STARTS = {union:{from:0, at:'Union Station'}, inside:{from:300, at:'the Great Hall', inside:true}, yonge:{from:3000, at:'Yorkville'}, east:{from:6000, at:'the Toronto Zoo'}};
@@ -2171,7 +2173,7 @@ function shotClipTime(s) { // slapshot progress (0-1, puck leaves at 0.47) to ti
 function driveRunner(dt) {
   const R = RUN, A = R.act, base = S.mode === 'dying' ? 'Death' : P.slide > 0 ? 'Slide' : !P.ground ? (P.jumps >= 2 && A.RollL ? 'Roll' : 'Air') : 'Run';
   if (base !== R.base) { if (A[base + 'L'] && (base === 'Air' || base === 'Roll' || base === 'Death')) { A[base + 'L'].reset().play(); A[base + 'U'].reset().play(); if (base === 'Roll') A.RollL.timeScale = A.RollU.timeScale = 1.9; } R.base = base; }
-  const s = P.shotT > 0 ? 1 - P.shotT / SHOT_T : -1, sw = s < 0 ? 0 : s < 0.08 ? s / 0.08 : s > 0.85 ? (1 - s) / 0.15 : 1; R.shot += (sw - R.shot) * Math.min(1, dt * 18);
+  const s = swing(), sw = s < 0 ? 0 : s < 0.08 ? s / 0.08 : s > 0.85 ? (1 - s) / 0.15 : 1; R.shot += (sw - R.shot) * Math.min(1, dt * 18);
   if (s >= 0) A.ShotU.time = shotClipTime(s);
   const k = Math.min(1, dt * (base === 'Roll' || base === 'Death' ? 14 : 9)), W = R.w;
   for (const n of ['Run', 'Air', 'Roll', 'Slide', 'Death']) if (A[n + 'L']) W[n] = (W[n] || 0) + ((n === base ? 1 : 0) - (W[n] || 0)) * k;
@@ -2829,7 +2831,7 @@ function reset() {
   for (const e of ents) drop(e); for (const s of shots) scene.remove(s.m);
   ents = []; shots = []; clearSplash(); resetFeel();
   Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false, pace:0, calmL:1, calmK:-1});
-  Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0});
+  Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, chg:-1, phase:0});
   S.tipFor = S.hint = S.toast = null; S.toastT = -9; IN.told = false; if (IN.on) IN.show(false); S.gateK = gateLap(); if (STARTS[START].inside) IN.enter(); else { buildings.forEach(skin); inters.forEach(setInter); }
   $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('pause').textContent = 'Pause';
 }
@@ -2844,7 +2846,7 @@ function losePuck(e) { // every hit knocks a puck out of the runner's pocket: it
 function hurt(dmg, bite, e, v) { // the lead you lose is fixed by what you hit; how it feels comes from how fast and how heavy it was
   if (P.inv > 0) return;
   const type = e ? e.person ? 'pit' : e.look && e.type === 'car' ? 'bin' : e.type : 'cone', closing = v + Math.max(0, e && e.drive ? e.cv || 0 : e && e.vs || 0), j = clamp((MASS[type] || 0.5) * closing / 16, 0.15, 1.3), side = e ? clamp(P.x - e.x, -1, 1) : 0, y = P.y + (type === 'cone' || type === 'pit' ? 0.35 : 1);
-  comboLose(); if (S.pucks > 0) losePuck(e); S.gap -= dmg; P.inv = 1.0; S.slow = lerp(0.68, 0.42, clamp(j, 0, 1)); P.mo = 0; S.sinceHit = 0; impact(0.35 + 0.65 * j, side || rnd(-0.5, 0.5));
+  comboLose(); if (S.pucks > 0) losePuck(e); if (P.chg >= 0) P.chg = S.pucks ? 0 : -1; /* the hit knocks the power out too */ S.gap -= dmg; P.inv = 1.0; S.slow = lerp(0.68, 0.42, clamp(j, 0, 1)); P.mo = 0; S.sinceHit = 0; impact(0.35 + 0.65 * j, side || rnd(-0.5, 0.5));
   if (!sfx(bite ? 'bite' : 'hit', {vol:0.55 + 0.4 * j, rate:1.18 - 0.28 * j}) || !sfx('hurt', {vol:0.6, delay:0.04})) tone(bite ? 110 : 160, 0.28, 'sawtooth', 0.09, 50); if (bite) groan({x:P.x, z:-0.5, who:0}, 1.5);
   if (j > 0.5 && !bite) { tone(110, 0.2, 'sine', 0.12 * j, 38); if (type === 'car' || type === 'tram') sfx('crash', {vol:0.35 * j, rate:0.8}); }
   if (bite) burst('drop', 16, P.x, y, -0.2, {v:[side, 1.5, -v * 0.6], sp:2.4, s:[0.012, 0.035], col:GORE}); else burst('chip', 7 + 12 * j, P.x - side * 0.3, y, -0.4, {v:[-side, 1.4 + j, -v * 0.75], sp:1.5 + 2.5 * j, s:[0.02, 0.05 + 0.04 * j], col:PLASTIC[type] || PLASTIC.pit, life:1.6});
@@ -2974,17 +2976,23 @@ function slide(down) {
 }
 function startSlide() { P.slide = 1.0; P.slideDur = 0; P.actT = S.t; P.act = 'slide'; P.mo = Math.min(0.12, P.mo + 0.07); if (!REDUCED) CAM.vy -= 1.2; puffMist(4, P.x, 0, 0.3, 0.5, 1.8, 0.35); burst('chip', 5, P.x, 0.05, 0.2, {v:[P.vx * 0.3, 1.2, -FX.v * 0.5], sp:1.3, s:[0.008, 0.02], col:PLASTIC.pit, life:0.8}); if (!sfx('skid', {vol:0.6})) tone(200, 0.15, 'triangle', 0.05, 120);
 }
-function shoot() {
-  if (S.mode !== 'play') return; if (S.cool > 0) { P.shotQ = S.t; return; } P.shotQ = -9; // pressed a moment early: it fires as soon as the stick is back
+// hold to build power, let go to shoot. Nothing builds in the first TAP seconds: a tap is a weak shot, and a quick swipe is not a shot at all. by: the key, button or finger that holds it, so another finger can steer
+const TAP = 0.2, CHARGE_T = 0.7, power = () => clamp((P.chg - TAP) / CHARGE_T, 0, 1), WIND = 0.3; // WIND: how far into the swing the stick is held at full power
+const swing = () => P.shotT > 0 ? 1 - P.shotT / SHOT_T : P.chg > TAP && S.mode === 'play' ? Math.max(0.01, WIND * power()) : -1;
+function charge(by) { if (S.mode !== 'play' || LS.gen || P.chg >= 0) return; if (S.pucks <= 0) { shoot(0); return; } P.chg = 0; P.chgBy = by; }
+function letGo(by, off) { if (P.chg < 0 || P.chgBy !== by) return; const p = power(); if (!off && !LS.gen) shoot(p, WIND * p); P.chg = -1; }
+function shoot(p = 1, wound = 0) {
+  if (S.mode !== 'play') return; if (S.cool > 0) { P.shotQ = S.t; P.power2 = p; return; } P.shotQ = -9; // pressed a moment early: it fires as soon as the stick is back
   if (S.pucks <= 0) { if (!sfx('dry', {vol:0.6})) tone(140, 0.06, 'square', 0.03); return; }
-  S.pucks--; S.cool = SHOT_T; P.shotT = SHOT_T; P.shotFired = false; if (!sfx('windup', {vol:0.55})) tone(260, 0.12, 'sine', 0.03, 180); // the wind-up; the puck leaves at the strike
+  S.pucks--; S.cool = SHOT_T; P.shotT = SHOT_T * (1 - wound); P.power = p; P.shotFired = false; if (!wound && !sfx('windup', {vol:0.55})) tone(260, 0.12, 'sine', 0.03, 180); // the wind-up; the puck leaves at the strike
 }
 const SHOT_T = 0.42;
-const REACH = 50; // how far ahead of the runner a puck gets, in metres, before it drops to the road
+const REACH = [15, 50], PACE = [32, 46]; // how far ahead of the runner a puck gets, in metres, before it drops to the road, and how fast it leaves: a tap, and full power
 const puckMesh = () => { const m = new T.Group(); cyl(m, 0.16, 0.08, bas(0x0b0d12), 0, 0, 0); return m; };
 function firePuck() {
+  const p = P.power;
   const m = puckMesh(); m.position.set(P.x + 0.25, Math.max(0.18, P.y + 0.18), -1.1); m.scale.set(1, 1, 2.2); scene.add(m);
-  shots.push({m, x:P.x, y:m.position.y, z:-1.1, far:-REACH}); if (!sfx('shot', {vol:1.1, vary:0.04})) { tone(900, 0.1, 'square', 0.05, 240); tone(140, 0.05, 'triangle', 0.06, 90); } burst('chip', 7, P.x + 0.3, 0.08, -0.9, {v:[0.4, 1.4, -9], sp:1.7, s:[0.006, 0.02], col:ICE, life:0.6}); puffMist(3, P.x + 0.3, P.y, -1, 0.35, 1.6, 0.35); if (!REDUCED) { CAM.vz += 1.6; CAM.vroll += rnd(0.05, 0.12); FX.trauma = Math.max(FX.trauma, 0.24); } FX.punch = Math.min(1, FX.punch + 0.15);
+  shots.push({m, x:P.x, y:m.position.y, z:-1.1, far:-lerp(REACH[0], REACH[1], p), v:lerp(PACE[0], PACE[1], p), p}); if (!sfx('shot', {vol:lerp(0.95, 1.15, p), rate:lerp(0.88, 1.03, p), vary:0.04})) { tone(900, 0.1, 'square', 0.05, 240); tone(140, 0.05, 'triangle', 0.06, 90); } burst('chip', 7, P.x + 0.3, 0.08, -0.9, {v:[0.4, 1.4, -9], sp:1.7, s:[0.006, 0.02], col:ICE, life:0.6}); puffMist(3, P.x + 0.3, P.y, -1, 0.35, 1.6, 0.35); if (!REDUCED) { CAM.vz += 1.6; CAM.vroll += rnd(0.05, 0.12); FX.trauma = Math.max(FX.trauma, 0.24); } FX.punch = Math.min(1, FX.punch + 0.15);
 }
 // pucks stop at anything solid. The hit boxes in DIM are forgiving to the runner, so a puck uses the size of the thing as drawn; pits, open doors and the space under scaffolding let it by
 const LONG = 34, PUCK_R = 0.16, _pb = new T.Box3();
@@ -3007,12 +3015,13 @@ function dropPuck(s, o) { // knocked down: it springs back off the face, tumbles
   if (!o.look) burst('chip', 5, x, s.y, s.z, {v:[0, 1.4, 2], sp:1.6, s:[0.01, 0.026], col:PLASTIC[o.type] || PLASTIC.pit, life:0.7});
   if (!sfx('thwack', {vol:0.75 * near, pan, rate:metal ? 1.25 : 0.9})) tone(metal ? 520 : 200, 0.09, 'square', 0.05 * near, 120); if (metal) sfx('crash', {vol:0.22 * near, pan, rate:1.7}); }
 function spentPuck(s) { // out of reach: it drops, skids a little and lies there. It does not skid into anything
-  const near = ents.some(o => !o.gone && SOLID[o.type] && Math.abs(o.x - s.m.position.x) < o.hw + 0.4 && o.z + o.len / 2 < s.z + 1 && o.z + o.len / 2 > s.z - 3.5); s.m.scale.set(1, 1, 1); s.down = {vx:0, vy:0, vz:near ? 0 : -5, w:near ? 2 : 6}; s.spent = true; }
+  const near = ents.some(o => !o.gone && SOLID[o.type] && Math.abs(o.x - s.m.position.x) < o.hw + 0.4 && o.z + o.len / 2 < s.z + 1 && o.z + o.len / 2 > s.z - 3.5); s.m.scale.set(1, 1, 1); s.down = {vx:0, vy:0, vz:near ? 0 : -5, w:near ? 2 : 6}; s.spent = true; if (s.p < 0.3) toast('Too short! Hold for more power', 'power'); }
 function stepDown(s, dt, dz) { const d = s.down, m = s.m, p = m.position; d.vy -= 9.8 * dt; p.y += d.vy * dt; p.x += d.vx * dt; s.z += dz + d.vz * dt; p.z = s.z; m.rotation.x += d.w * dt;
   if (p.y < 0.05) { p.y = 0.05; const k = Math.exp(-3 * dt); if (d.vy < -1.2) { d.vy *= -0.35; d.w *= 0.5; d.vz *= 0.6; d.vx *= 0.6; } else { d.vy = 0; d.w = 0; m.rotation.x = 0; d.vz *= k; d.vx *= k; } }
   if (s.z > 8) { s.gone = true; scene.remove(m); } }
+addEventListener('blur', () => { P.chg = -1; });
 function togglePause() {
-  if (LS.gen) return;
+  if (LS.gen) return; P.chg = -1;
   if (S.mode === 'play') { S.mode = 'paused'; $('pause').textContent = 'Resume'; $('hHint').hidden = false; $('hHint').textContent = 'Paused'; hudCache.hint = null; }
   else if (S.mode === 'paused') { S.mode = 'play'; $('pause').textContent = 'Pause'; $('hHint').hidden = true; hudCache.hint = null; last = performance.now(); }
 }
@@ -3061,8 +3070,9 @@ function update(dt) {
   const dn = IN.on ? 1000 + IN.sec : Math.floor(mapAt() / DLEN); if (dn !== S.lastD) { if (S.lastD >= 0 && !sfx('chime', {vol:0.45, vary:0})) tone(660, 0.18, 'triangle', 0.05, 990); S.lastD = dn; S.banner = 2.8; }
 
   // player
+  if (P.chg >= 0) { const p0 = power(), t0 = P.chg; P.chg += dt; if (t0 <= TAP && P.chg > TAP && !sfx('windup', {vol:0.55})) tone(260, 0.12, 'sine', 0.03, 180); if (p0 < 1 && power() >= 1) tone(880, 0.07, 'triangle', 0.06, 1180); } // full power is heard
   P.inv -= dt; if (P.shotT > 0) { P.shotT -= dt; if (!P.shotFired && 1 - P.shotT / SHOT_T >= 0.47) { P.shotFired = true; firePuck(); } } P.phase += dt * v * 1.15;
-  spr(P, 'x', LANES[P.lane], P.ground ? P.slide > 0 ? 21 : 26 : 22, 0.8, dt); if (S.cool <= 0 && S.t - (P.shotQ || -9) < 0.2) shoot(); // a lane change has weight: it pushes off, brakes and settles, less grip in the air or sliding
+  spr(P, 'x', LANES[P.lane], P.ground ? P.slide > 0 ? 21 : 26 : 22, 0.8, dt); if (S.cool <= 0 && S.t - (P.shotQ || -9) < 0.2) shoot(P.power2); // a lane change has weight: it pushes off, brakes and settles, less grip in the air or sliding
   if (!P.ground) {
     P.vy -= 19 * dt; P.y += P.vy * dt;
     if (P.y <= 0) { const k = clamp(-P.vy / 14, 0, 1.2); P.y = 0; P.vy = 0; BODY.vsq -= 1.9 * k; P.mo = Math.max(-0.1, P.mo - 0.04 * k); if (!REDUCED) { CAM.vy -= 2.6 * k * k; FX.trauma = Math.max(FX.trauma, 0.26 * k * k); } puffMist(2 + 5 * k, P.x, 0, 0.05, 0.35 + 0.35 * k, 2.2 * k, 0.4 * k); P.ground = true; P.jumps = 0; if (!puddleStep(P.x, 0, 1.4)) sfx('step', {vol:0.65 + 0.5 * k, rate:0.95 - 0.18 * k}); if (S.t - (P.jumpQ || -9) < 0.18) { P.jumpQ = -9; jump(true); } else if (S.t - P.slideQ < 0.7) startSlide(); P.slideQ = -9; }
@@ -3138,30 +3148,30 @@ function update(dt) {
     if (e.hint && e.z > hintZ && e.z < -3 && !e.flee && (e.type === 'scaffold' || (e.type === 'cyclist' ? e.z > -38 && Math.abs(e.x) < 8 : Math.abs(e.x - LANES[P.lane]) < e.hw + 0.3))) { hintZ = e.z; hint = e; }
     if (e.z < -half || e.z > half || Math.abs(P.x - e.x) > e.hw + (e.hint ? 0.18 : 0.4) || P.y >= e.y1 || P.y + ph <= e.y0) continue;
     if (e.type === 'token') { e.hit = e.gone = true; S.tokens++; S.bonus += (e.rich ? 15 : 5) * (COMBO.mult - 1); if (e.rich) { S.bonus += TOONIE - 10; toast('Toonies! Worth three tokens each', 'toonie'); } if (COMBO.n) COMBO.t = Math.min(COMBO.win, COMBO.t + 0.4); e.run = P.tokT && S.t - P.tokT < 0.6 ? P.tokN = Math.min(8, P.tokN + 1) : P.tokN = 0; P.tokT = S.t; burst('spark', 4, e.x, e.y, 0, {v:[0, 1.5, -v * 0.5], sp:1.6, s:[0.006, 0.011], col:[0xffd890], life:0.35}); if (!sfx('token', {vol:0.5, vary:0.015, rate:Math.pow(2, PENTA[P.tokN] / 12) * 0.92})) tone(1200, 0.07, 'square', 0.03, 1700); }
-    else if (e.type === 'puck') { e.hit = e.gone = true; S.pucks = Math.min(9, S.pucks + PUCK_GET); if (e.tip && e.tip.visible) S.tipFlash = S.t; toast('+' + PUCK_GET + ' pucks! ' + (COARSE ? 'Tap' : 'F') + ' to shoot', 'pucks'); if (!sfx('puckGet', {vol:0.5})) tone(700, 0.1, 'square', 0.04, 1000); }
+    else if (e.type === 'puck') { e.hit = e.gone = true; S.pucks = Math.min(9, S.pucks + PUCK_GET); if (e.tip && e.tip.visible) S.tipFlash = S.t; toast('+' + PUCK_GET + ' pucks! ' + (COARSE ? 'Hold' : 'Hold F') + ' to shoot', 'pucks'); if (!sfx('puckGet', {vol:0.5})) tone(700, 0.1, 'square', 0.04, 1000); }
     else if (e.type === 'coffee') { e.hit = e.gone = true; S.gap = Math.min(100, S.gap + 30); toast('Tim Hortons! +9 m lead'); P.inv = Math.max(P.inv, 0.4); if (!sfx('coffee', {vol:0.7})) tone(520, 0.25, 'triangle', 0.06, 1040); burst('drop', 12, P.x, 1, -0.2, {v:[0, 2, -v * 0.6], sp:2, s:[0.01, 0.028], col:[0x4a2a16, 0x6b3f20]}); puffMist(4, P.x, 1, 0, 0.5, 1.2, 0.35); FX.punch = 1; P.mo = 0.12; }
     else if (e.flee) continue;
     else if (P.inv <= 0) { e.hit = true; hurt(e.type === 'zombie' ? 36 : e.type === 'tram' ? 30 : e.type === 'coyote' ? 22 : 26, e.type === 'zombie' || e.type === 'coyote', e, v); if (S.mode !== 'play') break; }
   }
   keepApart(dt); if (S.goIn && S.mode === 'play') { S.goIn = false; if (IN.ready) IN.enter(); else loading('Front Street', 'Union Station', 'Heading inside.', IN.load(), IN.enter); return; }
   function hitPuck(e, s, y, v, mass, fur) { // everything a puck strike throws off, from the puck's own momentum; near ones hit harder on screen
-    const near = clamp(1 + e.z / 45, 0.12, 1), sp = 46 + v, dx = clamp(e.x - s.x, -1, 1); impact(mass * (0.25 + 0.55 * near) * sp / 60, dx * 0.3, 0.012 + 0.06 * near * mass);
+    const near = clamp(1 + e.z / 45, 0.12, 1), sp = s.v + v, dx = clamp(e.x - s.x, -1, 1); impact(mass * (0.25 + 0.55 * near) * sp / 60, dx * 0.3, 0.012 + 0.06 * near * mass);
     burst(fur ? 'chip' : 'drop', fur ? 8 : 16 + 10 * near, e.x, y, e.z + 0.2, {v:[dx * 2, 1.6, -sp * 0.1], sp:2.6, s:fur ? [0.008, 0.022] : [0.008, 0.026], col:fur ? [0xb09468, 0x8a7350] : e.type === 'cyclist' ? PLASTIC.cyclist : GORE});
     burst('chip', 1, e.x, y, e.z + 0.3, {v:[rnd(-4, 4), 3.5, 6], sp:1, s:[0.075, 0.08], col:[0x0b0d12], life:1.8}); return near; } // the puck itself, glancing off
   for (const s of shots) {
     if (s.down) { stepDown(s, dt, dz); continue; }
-    const z0 = s.z; s.z -= 46 * dt; s.m.position.z = s.z; const wall = puckWall(s, z0, dt, dz); // foes behind s.wz are covered by it
+    const z0 = s.z; s.z -= s.v * dt; s.m.position.z = s.z; const wall = puckWall(s, z0, dt, dz); // foes behind s.wz are covered by it
     for (const e of ents) if (e.type === 'zombie' && !e.dead && !s.gone && e.z > s.wz && Math.abs(e.x - s.x) < 0.85 && s.z < e.z + 0.8 && s.z > e.z - 2) {
-      if (e.who) { e.stun = 1.6; s.gone = true; e.kz = -0.11 * (46 + v); const k = hitPuck(e, s, 1.3, v, 0.4); style('Stunned', 8, 0, k); toast('Zombie ' + WHO[e.who].name + ' is only stunned!', 'stunned'); if (sfx('thwack', {vol:0.8})) groan(e, 1.3); else tone(240, 0.15, 'square', 0.05, 120); }
-      else { e.dead = 0.001; e.hit = true; s.gone = true; S.kills++; const at = pick([1, 1, 2, 3, 6, 0]), k = hitPuck(e, s, (e.hopY || 0) + (at === 2 ? 1.65 : at ? 1.3 : 0.95) * (1 - 0.4 * (e.duck || 0)), v, 0.7), J = 0.115 * (46 + v + (e.vs || 0)); // the push: the puck's speed over the road plus the zombie's own
+      if (e.who) { e.stun = 1.6; s.gone = true; e.kz = -0.11 * (s.v + v); const k = hitPuck(e, s, 1.3, v, 0.4); style('Stunned', 8, 0, k); toast('Zombie ' + WHO[e.who].name + ' is only stunned!', 'stunned'); if (sfx('thwack', {vol:0.8})) groan(e, 1.3); else tone(240, 0.15, 'square', 0.05, 120); }
+      else { e.dead = 0.001; e.hit = true; s.gone = true; S.kills++; const at = pick([1, 1, 2, 3, 6, 0]), k = hitPuck(e, s, (e.hopY || 0) + (at === 2 ? 1.65 : at ? 1.3 : 0.95) * (1 - 0.4 * (e.duck || 0)), v, 0.7), J = 0.115 * (s.v + v + (e.vs || 0)); // the push: the puck's speed over the road plus the zombie's own
         if (e.mesh.userData.model && rags.size < 14) { let live = 0; for (const o of ents) if (o.rag && !o.rag.asleep) live++; if (live < (q.level ? 2 : 5)) e.rag = ragdoll(e.mesh.userData.model, [0, 0, e.vs || 0], [clamp(e.x - s.x, -0.4, 0.4) * 3 + rnd(-1.6, 1.6), rnd(1.6, 3), -J * rnd(0.85, 1.15)], at); }
         style(e.z > -9 ? 'Point blank' : e.z < -LONG ? 'Long shot' : at === 2 ? 'Headshot' : pick(['Zombie down', 'Dropped', 'Slapshot']), e.z > -9 || e.z < -LONG ? 40 : 25, 25, k); if (sfx('thwack', {vol:0.9})) { SND.groans = Math.max(0, SND.groans - 1); groan(e, 1.4); } else tone(180, 0.2, 'sawtooth', 0.07, 60); }
     }
-    for (const e of ents) if (e.type === 'coyote' && !e.flee && !s.gone && e.z > s.wz && Math.abs(e.x - s.x) < 0.8 && s.z < e.z + 0.9 && s.z > e.z - 2.2) { e.flee = e.x >= 0 ? 1 : -1; e.hit = true; s.gone = true; e.kz = -0.09 * (46 + v); style('Coyote off', 15, 0, hitPuck(e, s, 0.6, v, 0.35, true)); const cp = (e.x - P.x) / 7; if (sfx('yelp', {vol:1.2, pan:cp, vary:0.1})) { sfx('thwack', {vol:0.8, pan:cp}); sfx('yelp', {vol:0.8, pan:cp, rate:1.12, delay:0.3}); } else tone(900, 0.18, 'sawtooth', 0.05, 1500); }
+    for (const e of ents) if (e.type === 'coyote' && !e.flee && !s.gone && e.z > s.wz && Math.abs(e.x - s.x) < 0.8 && s.z < e.z + 0.9 && s.z > e.z - 2.2) { e.flee = e.x >= 0 ? 1 : -1; e.hit = true; s.gone = true; e.kz = -0.09 * (s.v + v); style('Coyote off', 15, 0, hitPuck(e, s, 0.6, v, 0.35, true)); const cp = (e.x - P.x) / 7; if (sfx('yelp', {vol:1.2, pan:cp, vary:0.1})) { sfx('thwack', {vol:0.8, pan:cp}); sfx('yelp', {vol:0.8, pan:cp, rate:1.12, delay:0.3}); } else tone(900, 0.18, 'sawtooth', 0.05, 1500); }
     for (const e of ents) if (e.type === 'cyclist' && !e.down && !s.gone && e.z > s.wz && Math.abs(e.x) < 9 && Math.abs(e.x - s.x) < 1 && s.z < e.z + 0.7 && s.z > e.z - 2.2) { // a puck knocks a cyclist off the bike
       e.down = 0.001; e.flee = true; e.hit = true; s.gone = true; S.bumps = (S.bumps || 0) + 1; const c = e.mesh.userData.cyc;
       if (c && c.fall) { c.lean.rotation.z = 0; if (c.ride) c.ride.setEffectiveWeight(0); if (c.stop) c.stop.setEffectiveWeight(0); c.fall.reset(); c.fall.play(); c.fall.paused = false; c.fall.timeScale = 0; c.fall.setEffectiveWeight(1); c.fall.time = 0; } e.skid = (e.go && !(e.stopT > 0) ? e.vx * 0.35 : 0); e.spin = e.go && !(e.stopT > 0) ? Math.abs(e.vx) / CYC_WR : 4;
-      { const k = hitPuck(e, s, 1, v, 0.75), ride = e.go && !(e.stopT > 0) ? e.vx : 0; if (c && c.fall) { let r = null; e.mesh.traverse(o => { if (!r && o.name === 'Bip01_Pelvis') r = o.parent; }); if (r) e.rag = ragdoll(r, [ride, 0, 0], [rnd(-0.8, 0.8), rnd(1.4, 2.4), -0.085 * (46 + v)], pick([1, 3, 6])); }
+      { const k = hitPuck(e, s, 1, v, 0.75), ride = e.go && !(e.stopT > 0) ? e.vx : 0; if (c && c.fall) { let r = null; e.mesh.traverse(o => { if (!r && o.name === 'Bip01_Pelvis') r = o.parent; }); if (r) e.rag = ragdoll(r, [ride, 0, 0], [rnd(-0.8, 0.8), rnd(1.4, 2.4), -0.085 * (s.v + v)], pick([1, 3, 6])); }
         burst('spark', 10, e.x, 0.3, e.z, {v:[ride * 0.5, 1, -2], sp:2.6, s:[0.008, 0.014], col:[0xffc070], life:0.4}); style('Off the bike', BUMP_PTS, BUMP_PTS, k); } if (!sfx('crash', {vol:0.8, pan:(e.x - P.x) / 7})) { tone(1700, 0.05, 'triangle', 0.05); tone(150, 0.22, 'square', 0.06, 70); } toast('Cyclist down! +' + BUMP_PTS); }
     if (wall && !s.gone && s.z - PUCK_R <= s.wz) { dropPuck(s, wall); continue; }
     if (s.gone) scene.remove(s.m); else if (s.z <= s.far) spentPuck(s);
@@ -3174,7 +3184,7 @@ function update(dt) {
 
 /* ---------- render ---------- */
 const fogCol = new T.Color(), BLINK_ON = C(0xffb347, 5), BLINK_OFF = C(0x6b4a1c);
-const hudCache = {};
+const hudCache = {}, _pv = new T.Vector3();
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 const puckEls = []; for (let k = 0; k < 9; k++) { const s = document.createElement('s'); $('hPucks').appendChild(s); puckEls.push(s); }
 // picture quality steps down when frames take over 33 ms. Switching a light's shadow off makes three.js rebuild every lit material, so in a run the shadow maps are emptied and left alone instead
@@ -3201,7 +3211,7 @@ function render() {
   player.position.set(P.x, P.y, 0);
   const now = performance.now(), real = S.mode === 'paused' ? 0 : Math.min(0.05, (now - (render.last || now)) / 1000), rdt = real * FX.ts; render.last = now; driveBody(rdt);
   player.visible = !(P.inv > 0 && Math.floor(S.t * 18) % 2) && !(S.mode === 'dying' && S.dying > (RUN ? 9 : 0.7));
-  if (RUN) { driveRunner(rdt); if (S.mode === 'play' && rdt > 0) footStrikes(rdt); } else pose(player, P.phase, {slide:P.slide > 0, air:!P.ground, shot:P.shotT > 0 ? 1 - P.shotT / SHOT_T : -1});
+  if (RUN) { driveRunner(rdt); if (S.mode === 'play' && rdt > 0) footStrikes(rdt); } else pose(player, P.phase, {slide:P.slide > 0, air:!P.ground, shot:swing()});
   blob.position.x = P.x; blob.scale.setScalar(clamp(1 - P.y * 0.25, 0.4, 1));
 
   let hz = lerp(1.5, 13.5, S.gap / 100);
@@ -3227,6 +3237,8 @@ function render() {
   { const m = COMBO.mult, on = m > 1; if (hudCache.mult !== m) { hudCache.mult = m; const el = $('hCombo'); el.classList.toggle('on', on); if (on) { $('hMult').textContent = '×' + m; el.style.setProperty('--m', m); el.style.setProperty('--c', ['', '', '#ece7da', '#ffd08a', '#ffb347', '#ff7a4a'][m]); } }
     if (on) $('hFuse').style.transform = 'scaleX(' + clamp(COMBO.t / COMBO.win, 0, 1).toFixed(3) + ')'; }
   const low = S.gap < 40; if (hudCache.low !== low) { hudCache.low = low; $('hLead').classList.toggle('low', low); }
+  { const on = P.chg > TAP && S.mode === 'play', el = $('hPower'); if (hudCache.power !== on) { hudCache.power = on; el.hidden = !on; } // the power held, at the runner's feet, where the eyes are
+    if (on) { const p = power(), r = cv.getBoundingClientRect(); _pv.set(P.x, 0, 0.9).project(camera); el.style.left = Math.round((_pv.x + 1) / 2 * r.width) + 'px'; el.style.top = Math.round((1 - _pv.y) / 2 * r.height) + 'px'; $('hPowerFill').style.transform = 'scaleX(' + p.toFixed(3) + ')'; if (hudCache.full !== (p >= 1)) { hudCache.full = p >= 1; el.classList.toggle('full', p >= 1); } } }
   { const lost = S.t - S.lostT < 1.4; if (hudCache.lost !== lost) { hudCache.lost = lost; $('hPucks').parentNode.classList.toggle('lost', lost); if (!lost) for (const p of puckEls) p.classList.remove('gone'); } } // a hit cost one: the counter turns red and says so
   if (hudCache.pucks !== S.pucks) { hudCache.pucks = S.pucks; puckEls.forEach((el, k) => el.classList.toggle('on', k < S.pucks)); }
   if (S.mode === 'play') { const h = S.t - (S.toastT || -9) < 1.8 ? S.toast : (S.hint || ''); if (hudCache.hint !== h) { hudCache.hint = h; $('hHint').hidden = !h; $('hHint').textContent = h; } }
@@ -3275,7 +3287,7 @@ addEventListener('keydown', e => {
   else if (k === 'ArrowDown' || k === 'KeyS') slide(true);
   else if (k === 'ArrowLeft' || k === 'KeyA') move(-1);
   else if (k === 'ArrowRight' || k === 'KeyD') move(1);
-  else if (k === 'KeyF' || k === 'KeyX' || k === 'Enter') shoot();
+  else if (k === 'KeyF' || k === 'KeyX' || k === 'Enter') charge('key');
   else if (k === 'KeyP' || k === 'Escape') togglePause();
   else if (k === 'KeyM') $('mute').click();
 });
@@ -3283,25 +3295,29 @@ addEventListener('keyup', e => {
   const k = e.code;
   if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') jump(false);
   else if (k === 'ArrowDown' || k === 'KeyS') slide(false);
+  else if (k === 'KeyF' || k === 'KeyX' || k === 'Enter') letGo('key');
 });
 const hold = (el, down, up) => {
   el.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
   if (up) for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, up);
   el.addEventListener('contextmenu', e => e.preventDefault());
 };
-// swipe on the street: sideways switches lanes, up jumps, down slides, a tap shoots
-let sw = null;
-cv.addEventListener('pointerdown', e => { e.preventDefault(); sw = {x:e.clientX, y:e.clientY, done:false}; });
+// swipe on the street: sideways switches lanes, up jumps, down slides. A tap or a hold shoots. Each finger is followed on its own, so one can hold the shot while another steers.
+// A swipe before any power shows is only a swipe; after that the same finger can steer too, and the shot stays held
+const fingers = new Map();
+cv.addEventListener('pointerdown', e => { e.preventDefault(); fingers.set(e.pointerId, {x:e.clientX, y:e.clientY, done:false, at:-1e9}); charge(e.pointerId); });
 cv.addEventListener('pointermove', e => {
-  if (!sw || sw.done) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return; sw.done = true;
+  const sw = fingers.get(e.pointerId); if (!sw || sw.done) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (e.timeStamp - sw.at < 220) { sw.x = e.clientX; sw.y = e.clientY; return; } // still the same swipe
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+  if (P.chg > TAP && P.chgBy === e.pointerId) { sw.x = e.clientX; sw.y = e.clientY; sw.at = e.timeStamp; } else { sw.done = true; letGo(e.pointerId, true); }
   if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); else if (dy < 0) { jump(true); } else { slide(true); setTimeout(() => slide(false), 350); }
 });
-for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { if (sw && !sw.done && t === 'pointerup') shoot(); sw = null; });
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { fingers.delete(e.pointerId); letGo(e.pointerId, t === 'pointercancel'); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 hold($('bJump'), () => jump(true), () => jump(false));
 hold($('bSlide'), () => slide(true), () => slide(false));
-hold($('bShoot'), shoot); hold($('bLeft'), () => move(-1)); hold($('bRight'), () => move(1));
+hold($('bShoot'), () => charge('pad'), e => letGo('pad', e.type === 'pointercancel')); hold($('bLeft'), () => move(-1)); hold($('bRight'), () => move(1));
 $('start').addEventListener('click', begin);
 for (const r of document.querySelectorAll('#starts input')) { r.checked = r.value === START;
   r.addEventListener('change', () => { START = r.value; S.dist = 0; S.shift = 0; if (IN.on) IN.show(false); try { localStorage.setItem('hogtown-start', START); } catch (e) {} buildings.forEach(skin); inters.forEach(setInter); }); } // the street behind the menu changes to match

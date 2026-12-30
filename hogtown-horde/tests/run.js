@@ -1,7 +1,7 @@
 // node run.js [--quick] [name ...]   runs the evals in evals/, three at a time, and prints one table. Exit code 1 if anything failed.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const args = process.argv.slice(2), dir = path.join(__dirname, 'evals'), quick = args.includes('--quick'), names = args.filter(a => a[0] !== '-');
-const SLOW = ['difficulty', 'pack', 'street-foes', 'lap', 'live', 'enemies', 'controls', 'smooth'];
+const SLOW = ['difficulty', 'pack', 'charge', 'street-foes', 'lap', 'live', 'enemies', 'controls', 'smooth'];
 let list = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).filter(n => names.length ? names.includes(n) : n !== 'live' && !(quick && SLOW.includes(n)));
 if (!list.length) { console.error('no such eval. Known: ' + fs.readdirSync(dir).map(f => f.slice(0, -3)).join(', ')); process.exit(2); }
 if (list.includes('smooth')) list = list.filter(n => n !== 'smooth').concat('smooth'); // it times frames, so it runs last and alone
