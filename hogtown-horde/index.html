@@ -2315,9 +2315,13 @@ function keepApart(dt) { // last word each frame: nothing on foot ends up inside
       if (o.drive && dz > 0 && pz < 1.4) { o.z -= pz; o.mesh.position.z = o.z; o.cv = Math.min(o.cv || 0, e.held > 0.5 ? 0 : e.vs * 0.9); continue; }
       if (px < pz) { const s = Math.min(px, 12 * dt) * (dx < 0 ? -1 : 1); if (Math.abs(e.x + s) < 6.3) { e.x += s; e.mesh.position.x = e.x; } } // shoulder to shoulder: slides along the side
       else { e.z += Math.min(pz, 5 * dt) * (dz < 0 ? -1 : 1); e.mesh.position.z = e.z; } } } }
+// coyotes hunt as a pack: the first comes down the runner's lane, the others cover the lanes beside it, so stepping out of the way of one leads into another. They come in waves of two at most, so one lane is always open
+function packLane(e) { const near = [P.lane, ...[P.lane - 1, P.lane + 1].filter(l => l >= 0 && l <= 2).sort((a, b) => Math.abs(a - e.lane) - Math.abs(b - e.lane))], ahead = e.pack.filter(m => m !== e && !m.flee && !m.gone && m.z > e.z && m.z < 0), open = (l, ms) => !ms.some(m => m.lane === l);
+  const l = near.find(l => open(l, ahead)); return l !== undefined ? l : near.find(l => open(l, ahead.filter(m => m.wave === e.wave))) ?? e.lane; }
+const packPace = e => e.pack && e.pack.some(m => m !== e && !m.flee && !m.gone && m.z > e.z && m.z < 0 && (m.wave < e.wave ? m.z - e.z < e.room * 0.85 : m.z - e.z < 2.6 && Math.abs(m.x - e.x) < 1)) ? 0.6 : 1; // hangs back rather than run up on the one ahead
 function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Returns true when it has to wait.
   const coyote = kind === true, car = kind === 'car', k = clamp((S.dist - 600) / 2400, 0, 1), ahead = car ? Math.max(8, e.vs * 1.4) : coyote ? 5 : 3, x0 = e.x, lo = car ? 0 : -1, hi = car ? 2 : 3;
-  if (e.lane === undefined) e.lane = clamp(Math.round(e.x / 2.4) + 1, 0, 2);
+  if (e.lane === undefined) e.lane = clamp(Math.round(e.x / 2.4) + 1, 0, 2); const goal = e.pack ? packLane(e) : P.lane;
   e.wt = (e.wt === undefined ? rnd(0.5, 1.6) : e.wt) - dt;
   const blocked = !e.hop && laneBlocked(e.lane, e, ahead, coyote), committed = e.z > -7; // in the last few metres it holds its line, so a dodge stays possible
   const holdLine = committed && blocked && PICKUP[blockerAt(laneX(e.lane), e, ahead)?.type]; // too late to swerve at the runner for a cup or a puck: stop short instead
@@ -2327,7 +2331,7 @@ function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Retu
     const wide = blocked && !car && !pass.length && blockerAt(laneX(e.lane), e, ahead, coyote);
     if (wide && wide.hw > 3) e.lane = e.x < 0 || (e.x === 0 && P.lane === 0) ? -1 : 3; // walled off (scaffolding): out to the gutter, round the end posts
     else if (blocked) { if (pass.length) e.lane = pass.sort((a, b) => Math.abs(a - P.lane) - Math.abs(b - P.lane))[0]; } // round the obstacle, on the runner's side
-    else if (e.lane !== P.lane) { const step = e.lane + Math.sign(P.lane - e.lane); if (free.includes(step) && step >= 0 && step <= 2) e.lane = step; } // close in on the runner's lane
+    else if (e.lane !== goal) { const step = e.lane + Math.sign(goal - e.lane); if (free.includes(step) && step >= 0 && step <= 2) e.lane = step; } // close in on the runner's lane, or the pack's place beside it
     else if (e.lane < 0 || e.lane > 2) e.lane = clamp(e.lane, 0, 2);
     e.wt = (coyote ? rnd(0.9, 1.8) : car ? rnd(2.2, 4) : rnd(1.5, 3)) / (0.4 + k); }
   if (!blocked && (e.lane < 0 || e.lane > 2) && !laneBlocked(clamp(e.lane, 0, 2), e, ahead + 2, coyote)) e.lane = clamp(e.lane, 0, 2); // back onto the road once clear
@@ -2377,7 +2381,8 @@ function spawnRow(z = SPAWN_Z) {
     case 'zomb': zombie(easy ? P.lane : a, z, false); if (!easy && Math.random() < 0.5 && !owe()) zombie(b, z - rnd(0, 4), false); len = 5; break;
     case 'zline': for (const l of owe() ? [a, b] : order) zombie(l, z - rnd(0, 1.5), false); len = 4; break;
     case 'runner': zombie(P.lane, z, true); break;
-    case 'coyotes': { const n = 1 + Math.floor(Math.random() * (1.4 + d * 1.6)); for (let k = 0; k < n; k++) add('coyote', order[k], z - k * rnd(3, 6), {vs:rnd(4.5, 6.5)}); len = 10; break; }
+    case 'coyotes': { const n = Math.min(4, 2 + Math.floor(Math.random() * (0.6 + d * 2.4))), vs = rnd(5, 7), room = (S.speed + vs) * 0.7, back = [0, rnd(2.8, 4.2), room + 3, room + rnd(6, 7.2)], pack = []; // two waves, 0.7 s apart: time to change lanes in between
+      for (let k = 0; k < n && paceAt(z - back[k]) >= 0; k++) { pack.push(add('coyote', k < 3 ? order[k] : order[0], z - back[k], {vs, pack, room, wave:k >> 1})); len = 4 + back[k] * 0.8; } break; }
     case 'cyclist': { const dir = Math.random() < 0.5 ? 1 : -1, e = add('cyclist', 1, z, {dir, col:pick([0x2a6ea8, 0xb3261c, 0x2f8a4a, 0x8a8f9a]), top:pick([0xd8e020, 0xe8731c, 0x38b0c8]), helmet:pick([0xe8e8e4, 0x1c1e24, 0xc4221a])}); e.x = -dir * 7.4; e.mesh.position.x = e.x;
       if (d > 0.5 && Math.random() < 0.4) { const f = add('cyclist', 1, z - 7, {dir:-dir, col:0x8a8f9a, top:0xe8731c}); f.x = dir * 7.4; f.mesh.position.x = f.x; } if (tok) tokens(a, z + 6, 4, false); len = 8; break; }
     case 'celeb': { const who = ['ford', 'drake', 'chow'][(S.celebN = (S.celebN || 0) + 1) % 3], e = add('zombie', a, z, {who, vs:rnd(1, 1.6)}); if (who === 'ford') e.hw = 0.52; if (tok) tokens(b, z, 5, false); len = 5; break; }
@@ -3078,11 +3083,11 @@ function update(dt) {
         if (!U.act.HitReact) U.model.rotation.x = e.stun > 0 ? -0.32 * Math.min(1, e.stun * 4) : U.model.rotation.x * 0.8; trackHead(e, dt, e.stun > 0 && !U.act.HitReact ? dt * 0.3 : dt); }
       else { pose(e.mesh.userData.z, e.stun > 0 ? e.ph : S.t * (e.fast ? 14 : 3.8 * clamp(e.vs, 1.2, 4)) + e.ph); if (e.who) e.mesh.userData.z.rotation.x = e.stun > 0 ? 0.35 : 0; if (e.duck || e.leap) zombieBend(e, dt); }
     } else if (e.type === 'coyote') {
-      if (e.howled && !e.yip && !e.flee && e.z > -26) { e.yip = true; sfx('howl', {vol:1.3, pan:(e.x - P.x) / 6, rate:1.06}); } // again, close by
+      if (e.howled && !e.yip && !e.wave && !e.flee && e.z > -26) { e.yip = true; sfx('howl', {vol:1.3, pan:(e.x - P.x) / 6, rate:1.06}); } // again, close by
       if (!e.howled && e.z > -78) { e.howled = true; if (!sfx('howl', {vol:1.1, pan:(e.x - P.x) / 8})) { tone(500, 0.5, 'sine', 0.05, 900); setTimeout(() => tone(880, 0.7, 'sine', 0.04, 560), 380); } toast('Coyotes on the street!'); }
       if (e.flee) { const t = e.ft = (e.ft || 0) + dt, go = clamp((t - 0.1) / 0.35, 0, 1), fv = e.flee * 9 * go; e.x += fv * dt; e.z += (e.kz || 0) * dt; e.kz = (e.kz || 0) * Math.exp(-6 * dt); // knocked back and off its feet, then scrambles away
         e.mesh.position.x = e.x; e.mesh.position.y = 0.3 * Math.sin(Math.PI * clamp(t / 0.28, 0, 1)); e.mesh.rotation.y = Math.PI + Math.atan2(e.flee * 9, 0.6) * go; e.mesh.rotation.z = -e.flee * 0.9 * Math.exp(-5 * t) * Math.sin(t * 13); if (Math.abs(e.x) > 9) e.gone = true; }
-      else { const wait = roam(e, dt, true); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += (e.hop ? e.hopV : e.vs) * dt; e.mesh.rotation.y = Math.PI + clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 1)), -0.9, 0.9);
+      else { const wait = roam(e, dt, true); e.held = lerp(e.held || 0, wait ? 1 : 0, Math.min(1, dt * 8)); if (!wait) e.z += (e.hop ? e.hopV : e.vs * packPace(e)) * dt; e.mesh.rotation.y = Math.PI + clamp(Math.atan2(e.lv || 0, Math.max(e.vs, 1)), -0.9, 0.9);
         if (e.hop) { e.hop = Math.max(0, e.hop - dt); e.mesh.position.y = Math.sin(Math.PI * (1 - e.hop / (e.hopDur || 0.5))) * (e.hopH || 1.1); if (!e.hop) e.mesh.position.y = 0; } }
       if (e.mesh.userData.mix) { const a = play(e.mesh, 'Run'); if (a) a.timeScale = clamp(e.vs / 6, 0.75, 1.6) * (1 - 0.7 * (e.held || 0)); e.mesh.userData.mix.update(dt); }
       else { const u = e.mesh.userData, ph = S.t * 17 + e.ph; u.legs[0].rotation.x = Math.sin(ph) * 0.95; u.legs[1].rotation.x = Math.sin(ph + 0.5) * 0.95; u.legs[2].rotation.x = Math.sin(ph + 2.6) * 0.95; u.legs[3].rotation.x = Math.sin(ph + 3.1) * 0.95; u.body.position.y = Math.abs(Math.sin(ph)) * 0.07; u.body.rotation.x = Math.sin(ph) * 0.06; }
