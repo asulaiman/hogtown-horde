@@ -168,7 +168,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
 
   <div class="overlay" id="load" hidden role="status">
     <div class="card"><div class="blade"><small id="ldSmall">Toronto</small><h1 id="ldName">Union Station</h1></div>
-      <p id="ldNote"></p><div class="ldbar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" id="ldBar"><i id="ldFill"></i></div></div>
+      <p id="ldNote"></p><div class="ldbar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" id="ldBar"><i id="ldFill"></i></div><button class="cta" id="ldReload" type="button" hidden>Reload the game</button></div>
   </div>
 
   <div class="overlay" id="title">
@@ -294,11 +294,11 @@ T.TextureLoader.prototype.load = function (url, ok, prog, bad) { if (!/^img\//.t
   const t = new T.Texture(); loadJob(url, (p, end) => new T.ImageLoader(this.manager).load(url, async im => { try { await im.decode(); } catch (e) {} LOAD.tex.add(t); t.image = im; t.format = /\.jpe?g$/.test(url) ? T.RGBFormat : T.RGBAFormat; t.needsUpdate = true; try { if (ok) ok(t); } finally { end(); } }, undefined, e => { if (bad) bad(e); end(); })); return t; };
 const LS = {gen:null, then:null}; // the loading screen: a generator does the work in 12 ms slices and yields how far it is; a negative number means wait for the next frame
 function loading(small, name, note, gen, then) { LS.gen = gen; LS.then = then; $('ldSmall').textContent = small; $('ldName').textContent = name; $('ldNote').textContent = note; $('ldFill').style.width = '0%'; $('ldBar').setAttribute('aria-valuenow', 0); $('load').hidden = false; }
-function loadTick() { const t = Date.now(); let r; do { r = LS.gen.next(); } while (!r.done && r.value >= 0 && Date.now() - t < 12);
+function loadTick() { if (!GPU.lost && renderer.getContext().isContextLost()) return; /* the event that says so is on its way: compiling now would throw */ const t = Date.now(); let r; do { r = LS.gen.next(); } while (!r.done && r.value >= 0 && Date.now() - t < 12);
   if (!r.done) { const pc = Math.round(Math.abs(r.value) * 100); $('ldFill').style.width = pc + '%'; $('ldBar').setAttribute('aria-valuenow', pc); return; }
   const f = LS.then; LS.gen = LS.then = null; f(); $('load').hidden = true; }
 function* warmUp(root, a, b) { // compile the shaders and upload the textures now, not when something first comes into view
-  const tex = new Set(), vis = root.visible; root.visible = false; scene.add(root); const old = renderer.getRenderTarget(); if (composer) renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(old);
+  const tex = new Set(), vis = root.visible; root.visible = false; scene.add(root); const old = renderer.getRenderTarget(); if (composer) renderer.setRenderTarget(composer.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(old);
   root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) for (const k of TEX) { const t = m[k]; if (t && t.image && (t.image.width || t.image.naturalWidth)) tex.add(t); } }); scene.remove(root); root.visible = vis;
   let i = 0; for (const t of tex) { renderer.initTexture(t); yield a + (b - a) * ++i / tex.size; } }
 function* drawOnce(g, at) { // one real frame with everything in view: shadow, puddle and glow passes compile too. Then time a few, and settle the picture quality now: changing it in a run would stall it
@@ -461,7 +461,7 @@ if (renderer.capabilities.isWebGL2 && renderer.extensions.get('EXT_color_buffer_
           c += (hash(vUv * 917.0 + uTime) - 0.5) * 0.03;
           gl_FragColor = vec4(c, 1.0);
         }`});
-    composer.addPass(finalPass);
+    composer.addPass(finalPass); finalPass.needsSwap = false; // it draws to the screen, so the second full-size buffer is never needed: about 60 MB on a phone
   } catch (e) { composer = null; }
 }
 if (!composer) { renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; }
@@ -532,12 +532,13 @@ function profile(key, pts, depth, bevel) { // side-view outline swept across the
   const geo = new T.ExtrudeGeometry(sh, {depth, bevelEnabled:bevel > 0, bevelThickness:bevel, bevelSize:bevel * 0.6, bevelSegments:3, curveSegments:10});
   geo.translate(0, 0, -depth / 2); geo.rotateY(Math.PI / 2); return geoCache[key] = geo;
 }
+const CANVAS = {willReadFrequently:COARSE}; // on a phone, keep drawn pictures in ordinary memory: otherwise each takes graphics memory twice, as a canvas and as a texture
 function canvasTex(w, h, draw, data) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d', CANVAS), w, h);
   const t = new T.CanvasTexture(c); t.anisotropy = 8; if (!data) t.encoding = T.sRGBEncoding; return t;
 }
 function normalFrom(w, h, draw, strength) { // height field drawn in greys -> tangent-space normal map
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', CANVAS); draw(g, w, h);
   const src = g.getImageData(0, 0, w, h).data, out = g.createImageData(w, h), o = out.data;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4, l = src[(y * w + (x + w - 1) % w) * 4], r = src[(y * w + (x + 1) % w) * 4], u = src[(((y + h - 1) % h) * w + x) * 4], d = src[(((y + 1) % h) * w + x) * 4];
@@ -580,7 +581,7 @@ const skyMat = new T.ShaderMaterial({side:T.BackSide, fog:false, depthWrite:fals
       #include <encodings_fragment>
     }`});
 const skyDome = new T.Mesh(new T.SphereGeometry(1000, 32, 20), skyMat); scene.add(skyDome);
-(() => { // a rough night street, blurred into the reflection and ambient light every surface picks up
+const makeEnv = () => { // a rough night street, blurred into the reflection and ambient light every surface picks up
   const es = new T.Scene(), pm = new T.PMREMGenerator(renderer);
   const e = (r, g, b, x, y, z, sx, sy, sz) => { const m = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({color:new T.Color(r, g, b), side:T.DoubleSide})); m.position.set(x, y, z); m.scale.set(sx, sy, sz); es.add(m); };
   es.add(new T.Mesh(new T.SphereGeometry(60, 16, 8), new T.MeshBasicMaterial({side:T.BackSide, color:new T.Color(0.018, 0.036, 0.034)})));
@@ -589,7 +590,8 @@ const skyDome = new T.Mesh(new T.SphereGeometry(1000, 32, 20), skyMat); scene.ad
   for (let k = 0; k < 5; k++) e(13, 11.5, 9, k % 2 ? 5 : -5, 6.3, -34 + k * 17, 1.2, 0.3, 1.2);
   e(1.0, 0.8, 0.55, -15.2, 9, -18, 0.3, 3, 6); e(0.7, 0.8, 1.0, 15.2, 10, 14, 0.3, 3, 6); e(7, 7, 8, 14, 34, -46, 4, 4, 4);
   scene.environment = pm.fromScene(es, 0.035).texture; pm.dispose();
-})();
+};
+makeEnv();
 const far = new T.Group(); scene.add(far);
 (() => { // the downtown skyline as seen looking toward the lake: dome, tower, then the bank towers
   const cache = {};
@@ -2557,7 +2559,7 @@ function inMaterials() {
     warm:emit(0xffdfb0, 3.2), cool:emit(0xf0f6ff, 3.4), soft:emit(0xffc888, 1.5), night:emit(0x3a5f88, 0.9), glass:glass, bronze:std(0x3c2e20, 0.45, 0.7)};
 }
 const inSigns = {};
-function inSign(key, w, h, draw, k) { return inSigns[key] || (inSigns[key] = new T.MeshBasicMaterial({color:new T.Color(k || 1.25, k || 1.25, k || 1.25), map:canvasTex(w, h, draw)})); }
+function inSign(key, w, h, draw, k) { return inSigns[key] || (inSigns[key] = new T.MeshBasicMaterial({color:new T.Color(k || 1.25, k || 1.25, k || 1.25), map:COARSE && w * h > 60000 ? canvasTex(w / 2, h / 2, g => { g.scale(0.5, 0.5); draw(g, w, h); }) : canvasTex(w, h, draw)})); } // a phone's screen cannot show the full size
 const wayfind = (txt, bg, fg, sub) => inSign('w' + txt + bg + (sub || ''), 1024, 128, g => { g.fillStyle = bg; g.fillRect(0, 0, 1024, 128); g.fillStyle = fg; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '800 82px ' + DISP; g.fillText(txt, 130, 68, sub ? 500 : 860);
   g.lineWidth = 12; g.strokeStyle = fg; g.beginPath(); g.moveTo(64, 104); g.lineTo(64, 28); g.moveTo(34, 58); g.lineTo(64, 26); g.lineTo(94, 58); g.stroke(); if (sub) { g.textAlign = 'right'; g.font = '600 50px ' + DISP; g.fillText(sub, 1000, 70, 380); } });
 class InKit { // gathers a bay's parts and joins everything that shares a material into one mesh
@@ -2736,17 +2738,25 @@ function table(K, x, z) { K.cyl(IM.wood, 0.46, 0.05, x, 0.74, z).cyl(IM.black, 0
 { let n = 0; for (const r of ROOMS) { r.from = n; n += r.bays; } IN.n = n; IN.total = n * BAYL; }
 const roomAt = i => { for (let k = ROOMS.length - 1; k >= 0; k--) if (i >= ROOMS[k].from) return k; return 0; };
 function inKit(i) { const k = roomAt(i), R = ROOMS[k], j = i - R.from, first = j === 0, last = i === IN.n - 1, v = ((j % R.kits) + R.kits) % R.kits, end = j === R.bays - 1, id = k + (first ? 'a' : last ? 'z' : end ? 'e' : '') + v; if (!IN.kits[id]) { const K = new InKit(); inMaterials(); moreMaterials(); R.build(K, v, first, last, v, end); litter(K, v + k * 10, 9); IN.kits[id] = K.done(); } return IN.kits[id]; }
+const texOf = (roots, set) => { set = set || new Set(); for (const o of roots) if (o) o.traverse(q => { for (const m of q.material ? [].concat(q.material) : []) for (const k of TEX) if (m[k] && m[k].image) set.add(m[k]); }); return set; };
+// a phone cannot hold the street and the station at once: many drop the graphics or close the tab. So the street's pictures leave graphics memory on the way in, and the station's on the way out. They stay in ordinary memory, ready to go back
+IN.park = () => { if (!COARSE || IN.parked) return; const M = MODELS, st = [outdoors, M.buildings, M.tram, M.cntower, M.bike, M.street, M.scaffold, M.fixtures, M.zoo, ...Object.values(M.cars || {}), ...Object.values(M.wrecks || {}), ...(M.cyc || []).map(c => c.scene)].filter(o => o && o.traverse);
+  const keep = texOf([player, IN.g, ...horde, ...Object.values(M.station || {})]); IN.parked = [...texOf(st)].filter(t => !keep.has(t)); for (const t of IN.parked) { LOAD.tex.delete(t); t.dispose(); } };
+IN.unpark = () => { // from the last room: drop the rooms behind, then hand the street back a picture or two a frame
+  if (!IN.parked) return; const kits = f => Object.keys(IN.kits).filter(id => (id[0] === '2' || id[0] === '4') === f).map(id => IN.kits[id]), keep = texOf([player, ...horde, ...kits(true), ...Object.values(MODELS.station || {})]); for (const t of texOf(kits(false))) if (!keep.has(t)) t.dispose();
+  IN.ready = false; for (const t of IN.parked) LOAD.tex.add(t); IN.parked = null; };
+IN.home = function* () { IN.unpark(); while (LOAD.tex.size) { const n = LOAD.tex.size; loadUpload(); if (LOAD.tex.size === n) return; yield 0.99; } };
 IN.load = function* () { // fetches the station's photos and props, builds every bay, then compiles and uploads it all, behind the loading screen
-  let n = 0; const got = () => n++, t0 = Date.now();
+  IN.busy = true; IN.park(); let n = 0; const got = () => n++, t0 = Date.now();
   for (const f of ['union-stone.jpg', 'union-vault.jpg']) if (!inPics[f]) { const t = inPics[f] = texNow.call(new T.TextureLoader(), 'img/' + f, got, undefined, got); t.encoding = T.sRGBEncoding; t.anisotropy = 8; } else got();
   if (gltfNow && window.MeshoptDecoder && !MODELS.station && !/[?&]classic\b/.test(location.search)) gltfNow.call(new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder), 'models/station.json', gl => { const m = {}; for (const k of ['CampA', 'CampB', 'Sleeper', 'CartLoad', 'Cases', 'Mop']) m[k] = gl.scene.getObjectByName(k); gl.scene.traverse(q => { if (q.isMesh) { q.castShadow = true; q.material.envMapIntensity = 0.5; } }); MODELS.station = m; got(); }, undefined, e => { console.warn('station props failed, plain suitcases stand in', e); got(); }); else got();
   while (n < 3 && Date.now() - t0 < 25000) yield -(0.05 + n * 0.1);
   for (let i = -2; i < IN.n; i++) { inKit(i); yield 0.35 + 0.45 * (i + 2) / (IN.n + 2); }
-  const g = new T.Group(); for (const k in IN.kits) g.add(IN.kits[k]); for (const k in MODELS.station || {}) if (MODELS.station[k]) g.add(MODELS.station[k].clone()); yield* warmUp(g, 0.82, 1); IN.ready = true; };
+  const g = new T.Group(); for (const k in IN.kits) g.add(IN.kits[k]); for (const k in MODELS.station || {}) if (MODELS.station[k]) g.add(MODELS.station[k].clone()); yield* warmUp(g, 0.82, 1); IN.ready = true; IN.busy = false; };
 IN.lay = () => { const a = Math.floor(IN.prog / BAYL) - 2, b = Math.min(IN.n - 1, Math.floor(IN.prog / BAYL) + 11);
   for (const [i, m] of IN.live) if (i < a || i > b) { IN.g.remove(m); IN.live.delete(i); }
   for (let i = a; i <= b; i++) { let m = IN.live.get(i); if (!m) { m = inKit(i).clone(); IN.live.set(i, m); IN.g.add(m); } const near = i < a + 7; if (m.userData.near !== near) { m.userData.near = near; for (const c of m.children) c.layers.set(c.userData.wax || !near ? 1 : 0); } m.position.z = IN.prog - (i + 0.5) * BAYL; } }; // the floor mirrors only the nearest bays
-IN.step = dz => { IN.prog += dz; S.shift -= dz; IN.sec = roomAt(Math.floor((IN.prog + 1) / BAYL)); IN.lay();
+IN.step = dz => { IN.prog += dz; S.shift -= dz; IN.sec = roomAt(Math.floor((IN.prog + 1) / BAYL)); IN.lay(); if (IN.parked && IN.prog > (ROOMS[4].from + 3) * BAYL) IN.unpark();
   const R = ROOMS[IN.sec]; let n = 0; for (let i = Math.floor(IN.prog / BAYL) - 1; n < 4; i++, n++) { const L = lamps[n], z = IN.prog - (i + 0.5) * BAYL; L.color.copy(C(R.lamp)); L.position.set(n % 2 ? 1.5 : -1.5, R.lh, z); L.target.position.set(0, 0, z); L.intensity = lampsOn ? R.li * clamp((z + 46) / 12, 0, 1) * clamp((14 - z) / 8, 0, 1) * (hh(i * 5.7) > 0.72 && hh(Math.floor(S.t * 13) + i) > 0.6 ? 0.25 : 1) : 0; } }; // some fixtures are failing
 IN.light = () => { // each room's own light and air, blended over the last few metres before the doorway
   const i = (IN.prog + 6) / BAYL, k = roomAt(Math.floor(i)), R = ROOMS[k], N = ROOMS[Math.min(k + 1, ROOMS.length - 1)], t = clamp((i - (R.from + R.bays - 0.8)) / 0.8, 0, 1), mix = (a, b) => C(a).lerp(C(b), t);
@@ -2759,7 +2769,7 @@ function cutTo() { const f = $('fade'); f.style.transition = 'none'; f.style.opa
 function clearRoad() { for (const e of ents) drop(e); ents = []; for (const s of shots) scene.remove(s.m); shots = []; clearSplash(); }
 function fillRoad(z0) { let z = z0; while (z > SPAWN_Z) { S.nextRow = S.dist + 1; spawnRow(z); z -= S.nextRow - S.dist; } S.nextRow = S.dist + SPAWN_Z - z; }
 IN.enter = () => { clearRoad(); IN.prog = 0; IN.show(true); IN.step(0); if (S.mode === 'play') { cutTo(); fillRoad(S.dist < 5 ? -60 : -48); S.lastD = -1; if (!sfx('chime', {vol:0.6, vary:0})) tone(660, 0.18, 'triangle', 0.05, 990); } };
-IN.leave = () => { IN.show(false); clearRoad(); const at = Math.floor(mapAt() / LOOP) * LOOP + DLEN + 5; S.shift += at - mapAt(); S.gateK = gateLap(); buildings.forEach(skin); inters.forEach(setInter); scroll(0); if (S.mode === 'play') { cutTo(); fillRoad(-48); } };
+IN.leave = () => { IN.show(false); clearRoad(); if (COARSE && !IN.ready) { const keep = texOf([outdoors, player, ...horde]); for (const t of texOf([...Object.values(IN.kits), ...Object.values(MODELS.station || {})])) if (!keep.has(t)) t.dispose(); } const at = Math.floor(mapAt() / LOOP) * LOOP + DLEN + 5; S.shift += at - mapAt(); S.gateK = gateLap(); buildings.forEach(skin); inters.forEach(setInter); scroll(0); if (S.mode === 'play') { cutTo(); fillRoad(-48); } };
 const GATE_AT = 250, gateLap = () => Math.floor((mapAt() - GATE_AT - SPAWN_Z) / LOOP), nearGate = z => { const m = mapAt() - z - GATE_AT, r = ((m % LOOP) + LOOP) % LOOP; return r < 12 || r > LOOP - 26; }; // the entrance on Front Street, once a lap, with clear road around it
 const here = () => IN.on ? {name:'Union Station', street:ROOMS[IN.sec].name, enter:'the ' + ROOMS[IN.sec].name} : DISTRICTS[dIndex(mapAt())];
 function buildGate(g) { // a stone and glass entrance pavilion over the right lane, doors open, warm light inside
@@ -3151,16 +3161,29 @@ function render() {
   if (S.mode === 'play') { const h = S.t - (S.toastT || -9) < 1.8 ? S.toast : (S.hint || ''); if (hudCache.hint !== h) { hudCache.hint = h; $('hHint').hidden = !h; $('hHint').textContent = h; } }
 }
 
+/* ---------- when the phone takes the graphics away (short of memory, or another app needed them): hold the run, wait, rebuild with lighter graphics, carry on ---------- */
+const GPU = {lost:false, n:0};
+function* regain(union, title) {
+  const t0 = Date.now(); while (GPU.lost) { if (Date.now() - t0 > 8000 && $('ldReload').hidden) { // not coming back: bank the run and say what to do. If it does come back later, the end-of-run card is there
+      if (S.mode === 'play' || S.mode === 'paused' || S.mode === 'dying') { LS.then = () => {}; union = false; endGame(); } $('ldNote').textContent = 'The graphics stopped on this device and did not come back. Your score is saved. Closing other apps or tabs can help.'; $('ldReload').hidden = false; $('ldReload').focus(); } yield -0.02; }
+  $('ldReload').hidden = true; makeEnv(); const lv = q.level; renderer.shadowMap.autoUpdate = true; setQuality(1, true); if (lv || GPU.n > 1) setQuality(2); if (lv > 2) setQuality(3);
+  if (title) return; LOAD.warm = false; yield* firstLoad(); if (union) yield* IN.load(); q.t = q.n = 0; if (IN.on) P.inv = Math.max(P.inv, 1.5); }
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (GPU.lost) return; GPU.lost = true; GPU.n++; const then = LS.then || (() => {}), union = IN.busy || IN.on, title = S.mode === 'title' && !LS.gen;
+  loading('Hold on', 'Hogtown Horde', 'Getting the picture back. Your run is safe.', regain(union, title), then); });
+cv.addEventListener('webglcontextrestored', () => { GPU.lost = false; });
+$('ldReload').addEventListener('click', () => location.reload());
+
 /* ---------- loop + input ---------- */
 let last = performance.now();
 const q = {t:0, n:0, level:0};
 function frame(ts) {
+  requestAnimationFrame(frame); // asked for first: an error in one frame must not stop the game for good
   const raw = Math.max(0, (ts - last) / 1000), dt = Math.min(0.033, raw); last = ts;
-  if (LS.gen) { loadTick(); requestAnimationFrame(frame); return; } if (S.mode !== 'title' || !LOAD.live) loadUpload();
+  if (LS.gen) { loadTick(); return; } if (S.mode !== 'title' || !LOAD.live) { loadUpload(); if (IN.on) loadUpload(); }
   // step the detail down if this device cannot hold a smooth frame rate
   if (S.mode === 'play' && raw < 0.5) { q.t += raw; q.n++; if (q.n >= 90) { if (q.t / q.n > 1 / 30 && q.level < 3) setQuality(q.level + 1); q.t = 0; q.n = 0; } }
   FX.q = [1, 0.6, 0.35, 0.2][q.level] * (COARSE ? 0.7 : 1); mistPts.material.uniforms.uPx.value = cv.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-  update(dt * timeScale(dt)); audioTick(); if (S.mode !== 'title' || !LOAD.live || !(frame.n = ((frame.n || 0) + 1) % 3)) render(); requestAnimationFrame(frame); // the street behind the menu draws every third frame while files arrive
+  update(dt * timeScale(dt)); audioTick(); if (S.mode !== 'title' || !LOAD.live || !(frame.n = ((frame.n || 0) + 1) % 3)) render(); // the street behind the menu draws every third frame while files arrive
 }
 const PLAYER = {name:''};
 function begin() {
@@ -3168,8 +3191,8 @@ function begin() {
     PLAYER.name = n; $('pname').classList.remove('need'); try { localStorage.setItem('hogtown-name', n); } catch (e) {} }
   else if (!PLAYER.name) PLAYER.name = cleanName($('pname').value) || 'Runner';
   initAudio(); if (LS.gen) return; const go = () => { reset(); webStart(); hudCache.hint = null; $('hHint').hidden = true; }, inside = STARTS[START].inside && !IN.ready;
-  if (LOAD.warm && !loadLeft() && !inside) return go();
-  loading('Toronto', inside ? 'Union Station' : 'Hogtown Horde', inside ? 'Opening the doors.' : 'Getting the streets ready.', (function* () { yield* firstLoad(); if (inside) yield* IN.load(); })(), go);
+  const home = IN.parked && !STARTS[START].inside; if (LOAD.warm && !loadLeft() && !inside && !home) return go();
+  loading('Toronto', inside ? 'Union Station' : 'Hogtown Horde', inside ? 'Opening the doors.' : 'Getting the streets ready.', (function* () { yield* firstLoad(); if (home) yield* IN.home(); if (inside) yield* IN.load(); })(), go);
 }
 
 addEventListener('keydown', e => {
@@ -3218,7 +3241,7 @@ $('mute').addEventListener('click', e => { S.muted = !S.muted; if (out) out.gain
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') togglePause(); });
 
 // test hook: lets an automated check read state and jump ahead
-window.__hogtown = {setQuality, renderer, scene, camera, DISTRICTS, MODELS, MOVES, S, P, IN, ROOMS, LOAD, LB, loading:() => !!LS.gen, loadLeft, seen:SEEN, layers: () => ({pulse:SND.pulse && +SND.pulse.gain.value.toFixed(2), hats:SND.hats && +SND.hats.gain.value.toFixed(2), wind:SND.wind && +SND.wind.gain.value.toFixed(3), lowpass:musLp && Math.round(musLp.frequency.value)}), FX, CAM, BODY, COMBO, PX, q, mist, impact, style, sfx, vents: () => vents, snd: () => ({bufs:Object.keys(SND.buf), plays:SND.n, ctx:ac && ac.state, amb:SND.amb && +SND.amb.gain.value.toFixed(2), horde:SND.horde && +SND.horde.gain.value.toFixed(2), drone:SND.drone && +SND.drone.gain.value.toFixed(2), drums:SND.drums && +SND.drums.gain.value.toFixed(2)}), inPuddle, add, splash:(x, z, k, sl) => footSplash(x, z, k || 1, sl), drops:() => drops.length, splashes:() => footSplash.n || 0, crowns:() => crowns.map(c => [c.m.visible, +c.t.toFixed(3), c.m.position.toArray().map(v => +v.toFixed(2)), +c.m.material.uniforms.uR.value.toFixed(3), +c.m.material.uniforms.uH.value.toFixed(3)]), rip:ripU, refl:roadU.uReflOn, slide, jump, blockerAt, roam, shoot, runner: () => !!RUN, rig: () => RUN, horde, models: () => Object.keys(MODELS).concat(EZT ? ["trees"] : []).concat(RUN ? ["runner"] : []), kerb: () => ({clutter:clutter.filter(q => q.g.visible).length, props:props.filter(q => q.g.visible).length, reach:buildings.map(b => +(b.reach || 0).toFixed(2))}), info: () => { const i = renderer.info.render; return {calls:i.calls, tris:i.triangles}; }, treeProps: () => props.filter(q => { let f = false; q.g.traverse(o => { if (o.material === leafMat) f = true; }); return f; }).map(q => [q.g.position.x, q.g.position.z, q.g.visible]), ents: () => ents, reskin: () => { buildings.forEach(skin); inters.forEach(setInter); }};
+window.__hogtown = {GPU, setQuality, renderer, scene, camera, DISTRICTS, MODELS, MOVES, S, P, IN, ROOMS, LOAD, LB, loading:() => !!LS.gen, loadLeft, seen:SEEN, layers: () => ({pulse:SND.pulse && +SND.pulse.gain.value.toFixed(2), hats:SND.hats && +SND.hats.gain.value.toFixed(2), wind:SND.wind && +SND.wind.gain.value.toFixed(3), lowpass:musLp && Math.round(musLp.frequency.value)}), FX, CAM, BODY, COMBO, PX, q, mist, impact, style, sfx, vents: () => vents, snd: () => ({bufs:Object.keys(SND.buf), plays:SND.n, ctx:ac && ac.state, amb:SND.amb && +SND.amb.gain.value.toFixed(2), horde:SND.horde && +SND.horde.gain.value.toFixed(2), drone:SND.drone && +SND.drone.gain.value.toFixed(2), drums:SND.drums && +SND.drums.gain.value.toFixed(2)}), inPuddle, add, splash:(x, z, k, sl) => footSplash(x, z, k || 1, sl), drops:() => drops.length, splashes:() => footSplash.n || 0, crowns:() => crowns.map(c => [c.m.visible, +c.t.toFixed(3), c.m.position.toArray().map(v => +v.toFixed(2)), +c.m.material.uniforms.uR.value.toFixed(3), +c.m.material.uniforms.uH.value.toFixed(3)]), rip:ripU, refl:roadU.uReflOn, slide, jump, blockerAt, roam, shoot, runner: () => !!RUN, rig: () => RUN, horde, models: () => Object.keys(MODELS).concat(EZT ? ["trees"] : []).concat(RUN ? ["runner"] : []), kerb: () => ({clutter:clutter.filter(q => q.g.visible).length, props:props.filter(q => q.g.visible).length, reach:buildings.map(b => +(b.reach || 0).toFixed(2))}), info: () => { const i = renderer.info.render; return {calls:i.calls, tris:i.triangles}; }, treeProps: () => props.filter(q => { let f = false; q.g.traverse(o => { if (o.material === leafMat) f = true; }); return f; }).map(q => [q.g.position.x, q.g.position.z, q.g.visible]), ents: () => ents, reskin: () => { buildings.forEach(skin); inters.forEach(setInter); }};
 
 IN.sort(); resize(); for (const b of buildings) skin(b);
 LOAD.far = d => { const L = NDIST * DLEN, z = d * DLEN; return ((z - mapAt()) % L + L) % L > 800 && dIndex(mapAt()) !== d; };

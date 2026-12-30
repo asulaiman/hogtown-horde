@@ -12,6 +12,7 @@ Every check here comes from something a player reported or asked for. `reports.j
 | `instructions` | "For both jump and slide indicate how you can swipe up and down" | The start screen gives the phone gesture for every move, each gesture does what it says on a touch screen, and the Start button can be reached |
 | `shared-board` | "host a shared leaderboard for the game" | Two players on two browsers with the real server code: both see the same board, one row a player, impossible and repeated runs refused, floods stopped, the game carries on when the server is down |
 | `smooth` | "a lag at the beginning and some more just before you enter union station" | Three runs from the start to the Union entrance: hardly any shader compiled, no big model landing, a quality drop that compiles nothing, hardly any slow frames |
+| `union-phone` | "the game crashed on phone chrome browser when entering union station" | On a phone-sized touch screen at full quality: going into Union needs at most 230 MB of graphics memory (it was about 400) and no more than the street. The street's pictures are back before the way out. When the browser takes the graphics away (WebGL context loss) while Union loads or inside it, the run carries on with a normal picture; if they never come back, the score is saved and the player is told. An error in one frame does not stop the game. Counts what the game asks for, not what a real phone's driver uses |
 | `route` | "Provide the option to get into union station", "add the start picker" | Gate appears, right lane goes in, other lanes pass by, rooms come in order, exit is downtown, every start opens where it says |
 | `lap` | "Expand the map to include east end" | All 15 districts, including the Zoo, Scarborough and The Beaches; never 90 m without something happening |
 | `tips` | "stop the note about coyotes and all the other notes after once", "point out the pucks just a couple of times", "the prompts are being repeated again eg Dodge, change lanes" | Reads the screen over 9 runs from each of 3 starts, all ending in being caught, with a reload. Each move (change lanes, jump, slide) is taught once ever in any wording; shoot twice counting the puck note; puck arrow twice; no message twice |
@@ -45,7 +46,7 @@ Look at portrait 390x780 and landscape 800x450. Fail it if any answer is no.
 ## On a real phone (a person has to do this)
 
 1. Cold load on mobile data, private tab: seconds until you can run, and any hitch in the first minute.
-2. Walk into Union: length of the loading screen, then smooth?
+2. Walk into Union on an Android phone with 4 GB of memory or less, in Chrome, with other apps open: no crash, length of the loading screen, then smooth? Run right through and out again: any hitch near the exit?
 3. Frame rate in the Food Court and Chinatown, the two heaviest places.
 4. Sound with the silent switch on: music, puck shot, coyote howl; splash not annoying.
 5. Lane change, double jump and slide: do they feel immediate?
