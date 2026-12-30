@@ -57,6 +57,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .pucks p{margin:0;display:flex;gap:4px}
 .pucks p s{width:11px;height:10px;border-radius:3px;background:var(--rail)}
 .pucks p s.on{background:var(--bone)}
+.pucks{transition:outline-color .2s}.pucks .less{position:absolute;right:8px;bottom:calc(100% + 4px);font:800 26px var(--display);color:#ff6a5c;text-shadow:0 0 3px #0a111c,0 1px 6px #0a111c;opacity:0}
+.pucks.lost{outline:2px solid #ff6a5c;color:#ff6a5c}.pucks.lost .less{opacity:1}.pucks p s.gone{background:#ff6a5c}
 .pucks.got{outline:2px solid var(--sodium);color:var(--sodium)}.pucks.got p s.on{background:var(--sodium)}
 .top{position:absolute;top:8px;right:8px;display:flex;gap:6px}
 @media (max-width:560px){.where{top:46px}.dist{top:40px}#hNext:not(:empty){margin-top:38px}#hNext:empty + .combo{margin-top:28px}}
@@ -157,7 +159,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
       </div>
       <div class="hint" id="hHint" hidden></div>
       <div class="meter lead" id="hLead"><div>Lead on the horde <b id="hGap">21 m</b></div><i><u id="hBar"></u></i></div>
-      <div class="meter pucks">Pucks<p id="hPucks"></p></div>
+      <div class="meter pucks">Pucks<p id="hPucks"></p><b class="less" id="hLess" aria-hidden="true">−1 puck</b></div>
     </div>
     <div class="top">
       <button id="mute" type="button">Sound on</button>
@@ -266,7 +268,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- state ---------- */
-const S = {mode:'title', t:0, dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, kills:0, tokens:0,
+const S = {mode:'title', t:0, dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, tokens:0,
            bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, target:0, beat:false, pace:0, calmL:1, muted:false};
 const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0, vx:0, mo:0};
 let ents = [], shots = [];
@@ -2826,17 +2828,23 @@ const belongings = (lane, z) => Math.random() < 0.5 ? add('car', lane, z, {look:
 function reset() {
   for (const e of ents) drop(e); for (const s of shots) scene.remove(s.m);
   ents = []; shots = []; clearSplash(); resetFeel();
-  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false, pace:0, calmL:1, calmK:-1});
+  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false, pace:0, calmL:1, calmK:-1});
   Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0});
   S.tipFor = S.hint = S.toast = null; S.toastT = -9; IN.told = false; if (IN.on) IN.show(false); S.gateK = gateLap(); if (STARTS[START].inside) IN.enter(); else { buildings.forEach(skin); inters.forEach(setInter); }
   $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('pause').textContent = 'Pause';
 }
 const BUMP_PTS = 40; // a cyclist knocked off with a puck
 const score = () => Math.floor(S.dist) + S.kills * 25 + (S.bumps || 0) * BUMP_PTS + S.tokens * 10 + S.bonus;
+function losePuck(e) { // every hit knocks a puck out of the runner's pocket: it flies up, lands on the road beside them and is left behind
+  S.pucks--; S.lostT = S.t; S.tipFlash = -9; toast('Hit! You dropped a puck', 'lost');
+  const busy = sd => ents.some(o => o !== e && !o.gone && SOLID[o.type] && Math.abs(o.x - P.x - sd * 1.3) < o.hw + 0.5 && Math.abs(o.z + 2) < o.len / 2 + 5), first = e && Math.abs(e.x - P.x) > 0.2 ? Math.sign(P.x - e.x) : P.x > 1 ? -1 : 1, sd = !busy(first) ? first : !busy(-first) ? -first : 0;
+  const m = puckMesh(); m.position.set(P.x + sd * 0.3, P.y + 1.1, -0.3); m.scale.setScalar(1.5); m.rotation.x = 0.9; scene.add(m);
+  shots.push({m, x:P.x, y:m.position.y, z:-0.3, lost:true, down:{vx:sd * 1.7, vy:4.6, vz:-FX.v * 0.95 - 2, w:11}}); if (!sfx('puckGet', {vol:0.5, rate:0.6})) tone(420, 0.16, 'square', 0.05, 160);
+  const el = $('hLess'), pip = puckEls[S.pucks]; for (const p of puckEls) p.classList.remove('gone'); if (pip) pip.classList.add('gone'); if (el.animate && !REDUCED) { el.animate([{transform:'translateY(14px)'}, {transform:'translateY(-4px)', offset:0.25}, {transform:'none'}], {duration:320, easing:'ease-out'}); pip.animate([{transform:'none'}, {transform:'translateY(-7px) scale(1.5)', offset:0.3}, {transform:'none'}], {duration:420}); } }
 function hurt(dmg, bite, e, v) { // the lead you lose is fixed by what you hit; how it feels comes from how fast and how heavy it was
   if (P.inv > 0) return;
   const type = e ? e.person ? 'pit' : e.look && e.type === 'car' ? 'bin' : e.type : 'cone', closing = v + Math.max(0, e && e.drive ? e.cv || 0 : e && e.vs || 0), j = clamp((MASS[type] || 0.5) * closing / 16, 0.15, 1.3), side = e ? clamp(P.x - e.x, -1, 1) : 0, y = P.y + (type === 'cone' || type === 'pit' ? 0.35 : 1);
-  comboLose(); S.gap -= dmg; P.inv = 1.0; S.slow = lerp(0.68, 0.42, clamp(j, 0, 1)); P.mo = 0; S.sinceHit = 0; impact(0.35 + 0.65 * j, side || rnd(-0.5, 0.5));
+  comboLose(); if (S.pucks > 0) losePuck(e); S.gap -= dmg; P.inv = 1.0; S.slow = lerp(0.68, 0.42, clamp(j, 0, 1)); P.mo = 0; S.sinceHit = 0; impact(0.35 + 0.65 * j, side || rnd(-0.5, 0.5));
   if (!sfx(bite ? 'bite' : 'hit', {vol:0.55 + 0.4 * j, rate:1.18 - 0.28 * j}) || !sfx('hurt', {vol:0.6, delay:0.04})) tone(bite ? 110 : 160, 0.28, 'sawtooth', 0.09, 50); if (bite) groan({x:P.x, z:-0.5, who:0}, 1.5);
   if (j > 0.5 && !bite) { tone(110, 0.2, 'sine', 0.12 * j, 38); if (type === 'car' || type === 'tram') sfx('crash', {vol:0.35 * j, rate:0.8}); }
   if (bite) burst('drop', 16, P.x, y, -0.2, {v:[side, 1.5, -v * 0.6], sp:2.4, s:[0.012, 0.035], col:GORE}); else burst('chip', 7 + 12 * j, P.x - side * 0.3, y, -0.4, {v:[-side, 1.4 + j, -v * 0.75], sp:1.5 + 2.5 * j, s:[0.02, 0.05 + 0.04 * j], col:PLASTIC[type] || PLASTIC.pit, life:1.6});
@@ -2972,8 +2980,9 @@ function shoot() {
   S.pucks--; S.cool = SHOT_T; P.shotT = SHOT_T; P.shotFired = false; if (!sfx('windup', {vol:0.55})) tone(260, 0.12, 'sine', 0.03, 180); // the wind-up; the puck leaves at the strike
 }
 const SHOT_T = 0.42;
+const puckMesh = () => { const m = new T.Group(); cyl(m, 0.16, 0.08, bas(0x0b0d12), 0, 0, 0); return m; };
 function firePuck() {
-  const m = new T.Group(); cyl(m, 0.16, 0.08, bas(0x0b0d12), 0, 0, 0); glow(m, 0xece7da, 1.1, 0, 0, 0, 0.5); m.position.set(P.x + 0.25, Math.max(0.18, P.y + 0.18), -1.1); m.scale.set(1, 1, 2.2); scene.add(m);
+  const m = puckMesh(); m.position.set(P.x + 0.25, Math.max(0.18, P.y + 0.18), -1.1); m.scale.set(1, 1, 2.2); scene.add(m);
   shots.push({m, x:P.x, y:m.position.y, z:-1.1}); if (!sfx('shot', {vol:1.1, vary:0.04})) { tone(900, 0.1, 'square', 0.05, 240); tone(140, 0.05, 'triangle', 0.06, 90); } burst('chip', 7, P.x + 0.3, 0.08, -0.9, {v:[0.4, 1.4, -9], sp:1.7, s:[0.006, 0.02], col:ICE, life:0.6}); puffMist(3, P.x + 0.3, P.y, -1, 0.35, 1.6, 0.35); if (!REDUCED) { CAM.vz += 1.6; CAM.vroll += rnd(0.05, 0.12); FX.trauma = Math.max(FX.trauma, 0.24); } FX.punch = Math.min(1, FX.punch + 0.15);
 }
 // pucks stop at anything solid. The hit boxes in DIM are forgiving to the runner, so a puck uses the size of the thing as drawn; pits, open doors and the space under scaffolding let it by
@@ -3215,6 +3224,7 @@ function render() {
   { const m = COMBO.mult, on = m > 1; if (hudCache.mult !== m) { hudCache.mult = m; const el = $('hCombo'); el.classList.toggle('on', on); if (on) { $('hMult').textContent = '×' + m; el.style.setProperty('--m', m); el.style.setProperty('--c', ['', '', '#ece7da', '#ffd08a', '#ffb347', '#ff7a4a'][m]); } }
     if (on) $('hFuse').style.transform = 'scaleX(' + clamp(COMBO.t / COMBO.win, 0, 1).toFixed(3) + ')'; }
   const low = S.gap < 40; if (hudCache.low !== low) { hudCache.low = low; $('hLead').classList.toggle('low', low); }
+  { const lost = S.t - S.lostT < 1.4; if (hudCache.lost !== lost) { hudCache.lost = lost; $('hPucks').parentNode.classList.toggle('lost', lost); if (!lost) for (const p of puckEls) p.classList.remove('gone'); } } // a hit cost one: the counter turns red and says so
   if (hudCache.pucks !== S.pucks) { hudCache.pucks = S.pucks; puckEls.forEach((el, k) => el.classList.toggle('on', k < S.pucks)); }
   if (S.mode === 'play') { const h = S.t - (S.toastT || -9) < 1.8 ? S.toast : (S.hint || ''); if (hudCache.hint !== h) { hudCache.hint = h; $('hHint').hidden = !h; $('hHint').textContent = h; } }
 }
