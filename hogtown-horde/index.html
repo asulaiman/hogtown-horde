@@ -187,7 +187,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
         <dt>Slide</dt><dd>Down or S, to get under scaffolding. Swipe down on a phone.</dd>
         <dt>Shoot</dt><dd>F or X. Slapshots a puck down your lane. Tap on a phone.</dd>
         <dt>Watch for</dt><dd>Coyotes (jump or shoot), cyclists crossing (switch lanes, or knock them off with a puck), and a few famous zombies a puck only stuns.</dd>
-        <dt>Pick up</dt><dd>Pucks for ammo, a Tim Hortons coffee to pull away, tokens for points.</dd>
+        <dt>Pick up</dt><dd>Pucks for ammo, a Tim Hortons coffee to pull away, tokens for points. Toonies are worth three tokens, but they lead straight into trouble.</dd>
       </dl>
       <div class="namerow"><label for="pname">Runner name</label><input id="pname" type="text" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Your name"></div>
       <fieldset class="starts" id="starts"><legend>Start from</legend>
@@ -316,7 +316,7 @@ function* drawOnce(g, at) { // one real frame with everything in view: shadow, p
     if (ms < 30 || q.level >= 2) break; setQuality(q.level + 1, true); yield at; }
   for (const o of cull) o.frustumCulled = true; scene.remove(g); dropMesh.count = dc; for (const [m, v, n] of fx) { m.visible = v; if (m.isInstancedMesh) m.count = n; } horde.forEach((h, i) => { h.visible = show[i]; }); yield at; }
 function* firstLoad() { const t0 = Date.now(); while ((loadLeft() || LOAD.live) && Date.now() - t0 < 60000) yield -0.9 * loadPart();
-  if (!LOAD.warm) { LOAD.warm = true; const g = new T.Group(); for (const [t, o] of [...ZVARS.filter(k => MODELS[k]).map(zk => ['zombie', {zk}]), ...(MODELS.cyc || []).map((c, rider) => ['cyclist', {dir:1, rider, col:0x2a6ea8, top:0xd8e020, helmet:0xe8e8e4}]), ['coyote', {}], ['scaffold', {}], ['tram', {label:'501 Queen'}], ['barrier', {}], ['cone', {}], ['bin', {}], ['pit', {}], ['puck', {}], ['token', {}], ['coffee', {}], ['gate', {}], ...Object.keys(MODELS.wrecks || {}).map(k => ['car', {wreck:k, kind:'wreck'}]), ...['suv', 'sedan', 'ev', 'compact', 'taxi', 'police'].map(k => ['car', {kind:k, col:0x3a3f46}])]) { try { g.add(build(t, o)); } catch (e) { console.warn('warm-up skipped ' + t, e); } yield 0.9; }
+  if (!LOAD.warm) { LOAD.warm = true; const g = new T.Group(); for (const [t, o] of [...ZVARS.filter(k => MODELS[k]).map(zk => ['zombie', {zk}]), ...(MODELS.cyc || []).map((c, rider) => ['cyclist', {dir:1, rider, col:0x2a6ea8, top:0xd8e020, helmet:0xe8e8e4}]), ['coyote', {}], ['scaffold', {}], ['tram', {label:'501 Queen'}], ['barrier', {}], ['cone', {}], ['bin', {}], ['pit', {}], ['puck', {}], ['token', {}], ['token', {rich:true}], ['coffee', {}], ['gate', {}], ...Object.keys(MODELS.wrecks || {}).map(k => ['car', {wreck:k, kind:'wreck'}]), ...['suv', 'sedan', 'ev', 'compact', 'taxi', 'police'].map(k => ['car', {kind:k, col:0x3a3f46}])]) { try { g.add(build(t, o)); } catch (e) { console.warn('warm-up skipped ' + t, e); } yield 0.9; }
     { const cut = []; g.traverse(o => { if (o.isSkinnedMesh && /_opacity/.test(o.material.name)) cut.push(o); }); for (const o of cut) { const m = o.clone(); m.material = o.material.clone(); m.material.alphaTest = 0; o.parent.add(m); } } // the later faces wear kit without cut-outs
     yield* warmUp(g, 0.92, 0.97); yield* drawOnce(g, 0.98); } }
 
@@ -1870,7 +1870,7 @@ function build(type, o) {
       if (w) { const tg = nameTag(w.name); tg.position.y = o.who === 'chow' ? 2.15 : 2.4; g.add(tg); } break; }
     case 'coyote': if (MODELS.coyote) { rigged(g, 'coyote', 0, 2.3, COYOTE_FACE); play(g, 'Run'); break; } buildCoyote(g); g.rotation.y = Math.PI; g.scale.setScalar(2.2); break;
     case 'cyclist': (MODELS.bike && MODELS.cyc ? buildCyclistModel : buildCyclist)(g, o); g.rotation.y = o.dir > 0 ? -Math.PI / 2 : Math.PI / 2; break;
-    case 'token': { const c = cyl(g, 0.26, 0.06, emit(0xe8b93a, 1.8), 0, 0, 0); c.rotation.x = Math.PI / 2; const i = cyl(g, 0.12, 0.07, bas(0x9a7418), 0, 0, 0); i.rotation.x = Math.PI / 2; break; }
+    case 'token': { if (o.rich) { cyl(g, 0.34, 0.06, bas(0x9aa3b2), 0, 0, 0).rotation.x = Math.PI / 2; cyl(g, 0.21, 0.09, emit(0xe8a92a, 1.5), 0, 0, 0).rotation.x = Math.PI / 2; break; } /* a toonie: silver ring, gold middle */ const c = cyl(g, 0.26, 0.06, emit(0xe8b93a, 1.8), 0, 0, 0); c.rotation.x = Math.PI / 2; const i = cyl(g, 0.12, 0.07, bas(0x9a7418), 0, 0, 0); i.rotation.x = Math.PI / 2; break; }
     case 'puck': { cyl(g, 0.3, 0.16, 0x0b0d12, 0, 0, 0); cyl(g, 0.3, 0.02, 0x4a505c, 0, 0.09, 0); // a lit amber rim marks the pickup
       const ring = new T.Mesh(geoCache.puckRing || (geoCache.puckRing = new T.TorusGeometry(0.315, 0.028, 6, 36)), mats.puckRing || (mats.puckRing = emit(0xffb347, 2.4))); ring.rotation.x = Math.PI / 2; g.add(ring); break; }
     case 'coffee': { // a Tim Hortons cup
@@ -2240,6 +2240,10 @@ function puckTip(e) {
   if (e.z > 0.8 && e.tip.visible) e.tip.visible = false;
 }
 function tokens(lane, z, n, arc) { for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) : 0; add('token', lane, z - k * 1.6, {y: arc ? 0.9 + Math.sin(u * Math.PI) * 1.2 : 0.75}); } }
+// the line for the brave: toonies, worth three tokens each, leading straight at something parked. The last one leaves a little over half a second to get out, and the lane beside it is always open
+const TOONIE = 30, RISK_ROOM = 12;
+function toonies(o, lane) { const z0 = o.z + o.len / 2 + S.speed * 0.62, n = 5; if (ents.some(e => e !== o && e.z - e.len / 2 < z0 + n * 2.3 + 1 && e.z + e.len / 2 > z0 - 1 && (e.type === 'scaffold' || Math.abs(e.x - LANES[lane]) < 1.6))) return; // something else is there already
+  for (let k = 0; k < n; k++) add('token', lane, z0 + k * 2.3, {y:0.75, rich:true}); }
 const LOWS = ['cone', 'bin', 'barrier', 'pit'];
 const SOLID = {car:1, tram:1, gate:1, zombie:1, cyclist:1, barrier:2, bin:2, cone:2, pit:2, scaffold:3}; // 2 = low enough for a coyote to leap; 3 = scaffolding: go round the posts, never under or over
 const PICKUP = {coffee:1, puck:1, token:1}; // nothing on foot or on wheels passes through these: they go round, or stop short
@@ -2347,8 +2351,9 @@ function spawnRow(z = SPAWN_Z) {
   let tot = 0; for (const o of opts) tot += o[1];
   let r = Math.random() * tot, p = opts[0][0]; for (const o of opts) { if ((r -= o[1]) <= 0) { p = o[0]; break; } }
   if (here.noTram && (p === 'tram' || p === 'combo')) p = 'cars';
-  const order = [0, 1, 2].sort(() => Math.random() - 0.5), [a, b, c] = order, tok = Math.random() < 0.6;
-  const car = (l, zz) => { const dr = driveOpts(); if (IN.on) return belongings(l, zz); if (!dr.drive && MODELS.wrecks && Math.random() < 0.3 + 0.25 * d) return wreck(l, zz); const k = Math.random(), kind = k < 0.34 ? 'suv' : k < 0.56 ? 'sedan' : k < 0.7 ? 'ev' : k < 0.8 ? 'compact' : k < 0.91 ? 'taxi' : 'police'; const e = add('car', l, zz, {kind, col: kind === 'taxi' ? 0xe8761c : kind === 'police' ? 0x45494f : pick(CAR_COLS), skew: rnd(-0.12, 0.12), ...dr}); if (kind === 'suv' || kind === 'police' || kind === 'ev') e.y1 = 1.4; if (kind === 'compact') e.len = 3.6; return e; };
+  const order = [0, 1, 2].sort(() => Math.random() - 0.5), one = p === 'single' && !easy && Math.random() < 0.3, risk = !IN.on && !easy && (one || p === 'tram' || p === 'cars') && Math.random() < 0.4, tok = risk || Math.random() < 0.6;
+  if (risk) { if (Math.abs(order[0] - order[2]) === 2) order.push(order.splice(1, 1)[0]); z -= RISK_ROOM; } const [a, b, c] = order; // the way out is the very next lane
+  const car = (l, zz, still) => { const dr = still ? {} : driveOpts(); if (IN.on) return belongings(l, zz); if (!dr.drive && MODELS.wrecks && Math.random() < 0.3 + 0.25 * d) return wreck(l, zz); const k = Math.random(), kind = k < 0.34 ? 'suv' : k < 0.56 ? 'sedan' : k < 0.7 ? 'ev' : k < 0.8 ? 'compact' : k < 0.91 ? 'taxi' : 'police'; const e = add('car', l, zz, {kind, col: kind === 'taxi' ? 0xe8761c : kind === 'police' ? 0x45494f : pick(CAR_COLS), skew: rnd(-0.12, 0.12), ...dr}); if (kind === 'suv' || kind === 'police' || kind === 'ev') e.y1 = 1.4; if (kind === 'compact') e.len = 3.6; return e; };
   const wreck = (l, zz) => { const ks = Object.keys(MODELS.wrecks), k = ks[Math.floor(Math.random() * ks.length)], ud = MODELS.wrecks[k].userData, e = add('car', l, zz, {wreck:k, kind:'wreck', skew:rnd(-0.18, 0.18), hint:'Wreck! Jump or dodge'});
     e.hw = 0.95; e.len = Math.max(3.6, (ud.len || 4.5) - 0.35); e.y1 = Math.min(1.4, (ud.top || 1.3) - 0.05); return e; };
   function driveOpts() { const k2 = clamp((S.dist - 900) / 2400, 0, 1); return Math.random() < k2 * 0.75 ? {drive:true, vs:rnd(4, 7 + 6 * k2), skew:0, hint:'Oncoming car! Dodge'} : {}; }
@@ -2356,11 +2361,11 @@ function spawnRow(z = SPAWN_Z) {
   // some zombies wait behind an obstacle and come over it (or under the scaffolding) as you get near. Each is paid for by one fewer in a later zombie row, so there are no more of them overall
   const lurks = !easy && S.dist > 300 && (S.owed || 0) < 2 && Math.random() < 0.45, lurk = o => { const l = p === 'scaf' ? b : a, e = zombie(l, z - o.len / 2 - rnd(2.2, 3.4), false); e.lurk = o; e.lurkV = Math.max(e.vs, rnd(2.4, 3.2)); e.vs = 0.25; S.owed = (S.owed || 0) + 1; lurkLane = l; }, owe = () => S.owed > 0 && !!S.owed--;
   switch (p) {
-    case 'single': if (!easy && Math.random() < 0.3) { const o = car(a, z); len = 5; if (lurks && !o.drive && !o.person) lurk(o); } else { const o = low(easy ? P.lane : a, z); if (lurks) lurk(o); if (tok) tokens(easy ? P.lane : lurks ? b : a, z + 3.2, 5, !lurks); } break;
+    case 'single': if (one) { const o = car(a, z, risk); len = 5; if (risk) { toonies(o, a); tokens(c, z, 5, false); } else if (lurks && !o.drive && !o.person) lurk(o); } else { const o = low(easy ? P.lane : a, z); if (lurks) lurk(o); if (tok) tokens(easy ? P.lane : lurks ? b : a, z + 3.2, 5, !lurks); } break;
     case 'low3': { const o = order.map(l => low(l, z)); if (lurks) lurk(o[0]); if (tok) tokens(lurks ? b : a, z + 3.2, 5, true); break; }
     case 'scaf': { const o = add('scaffold', 1, z); if (lurks) lurk(o); } if (tok) tokens(a, z + 3, 4, false); break;
-    case 'tram': add('tram', a, z - 7.5, {label}); low(b, z - rnd(2, 9)); if (tok) tokens(c, z, 6, false); len = 16; break;
-    case 'cars': car(a, z); car(b, z - rnd(0, 3)); if (Math.random() < 0.4) { if (!owe()) zombie(c, z - 3, false); } else if (tok) tokens(c, z, 5, false); len = 8; break;
+    case 'tram': { const o = add('tram', a, z - 7.5, {label}); if (risk) toonies(o, a); } low(b, z - rnd(2, 9)); if (tok) tokens(c, z, 6, false); len = 16; break;
+    case 'cars': { const o = car(a, z, risk); if (risk) toonies(o, a); } car(b, z - rnd(0, 3)); if (!risk && Math.random() < 0.4) { if (!owe()) zombie(c, z - 3, false); } else if (tok) tokens(c, z, 5, false); len = 8; break;
     case 'zomb': zombie(easy ? P.lane : a, z, false); if (!easy && Math.random() < 0.5 && !owe()) zombie(b, z - rnd(0, 4), false); len = 5; break;
     case 'zline': for (const l of owe() ? [a, b] : order) zombie(l, z - rnd(0, 1.5), false); len = 4; break;
     case 'runner': zombie(P.lane, z, true); break;
@@ -2374,7 +2379,7 @@ function spawnRow(z = SPAWN_Z) {
   const r2 = Math.random(), pl0 = Math.floor(Math.random() * 3), pl = pl0 === lurkLane ? (pl0 + 1) % 3 : pl0, pz = z - len - rest * 0.5;
   if (r2 < 0.22 && S.pucks < 9) add('puck', pl, pz, {y:0.8});
   else if (r2 < 0.22 + (S.gap < 45 ? 0.16 : 0.05)) add('coffee', pl, pz, {y:0.85});
-  S.nextRow = S.dist + len + rest;
+  S.nextRow = S.dist + len + rest + (risk ? RISK_ROOM : 0);
 }
 
 /* ---------- game feel: every effect below is driven by one number, j, the size of the collision (closing speed x how heavy the thing is; about 0-1.2) or by the runner's real speed ---------- */
@@ -3106,7 +3111,7 @@ function update(dt) {
     nearMiss(e, ph, dt, half);
     if (e.hint && e.z > hintZ && e.z < -3 && !e.flee && (e.type === 'scaffold' || (e.type === 'cyclist' ? e.z > -38 && Math.abs(e.x) < 8 : Math.abs(e.x - LANES[P.lane]) < e.hw + 0.3))) { hintZ = e.z; hint = e; }
     if (e.z < -half || e.z > half || Math.abs(P.x - e.x) > e.hw + (e.hint ? 0.18 : 0.4) || P.y >= e.y1 || P.y + ph <= e.y0) continue;
-    if (e.type === 'token') { e.hit = e.gone = true; S.tokens++; S.bonus += 5 * (COMBO.mult - 1); if (COMBO.n) COMBO.t = Math.min(COMBO.win, COMBO.t + 0.4); e.run = P.tokT && S.t - P.tokT < 0.6 ? P.tokN = Math.min(8, P.tokN + 1) : P.tokN = 0; P.tokT = S.t; burst('spark', 4, e.x, e.y, 0, {v:[0, 1.5, -v * 0.5], sp:1.6, s:[0.006, 0.011], col:[0xffd890], life:0.35}); if (!sfx('token', {vol:0.5, vary:0.015, rate:Math.pow(2, PENTA[P.tokN] / 12) * 0.92})) tone(1200, 0.07, 'square', 0.03, 1700); }
+    if (e.type === 'token') { e.hit = e.gone = true; S.tokens++; S.bonus += (e.rich ? 15 : 5) * (COMBO.mult - 1); if (e.rich) { S.bonus += TOONIE - 10; toast('Toonies! Worth three tokens each', 'toonie'); } if (COMBO.n) COMBO.t = Math.min(COMBO.win, COMBO.t + 0.4); e.run = P.tokT && S.t - P.tokT < 0.6 ? P.tokN = Math.min(8, P.tokN + 1) : P.tokN = 0; P.tokT = S.t; burst('spark', 4, e.x, e.y, 0, {v:[0, 1.5, -v * 0.5], sp:1.6, s:[0.006, 0.011], col:[0xffd890], life:0.35}); if (!sfx('token', {vol:0.5, vary:0.015, rate:Math.pow(2, PENTA[P.tokN] / 12) * 0.92})) tone(1200, 0.07, 'square', 0.03, 1700); }
     else if (e.type === 'puck') { e.hit = e.gone = true; S.pucks = Math.min(9, S.pucks + PUCK_GET); if (e.tip && e.tip.visible) S.tipFlash = S.t; toast('+' + PUCK_GET + ' pucks! ' + (COARSE ? 'Tap' : 'F') + ' to shoot', 'pucks'); if (!sfx('puckGet', {vol:0.5})) tone(700, 0.1, 'square', 0.04, 1000); }
     else if (e.type === 'coffee') { e.hit = e.gone = true; S.gap = Math.min(100, S.gap + 30); toast('Tim Hortons! +9 m lead'); P.inv = Math.max(P.inv, 0.4); if (!sfx('coffee', {vol:0.7})) tone(520, 0.25, 'triangle', 0.06, 1040); burst('drop', 12, P.x, 1, -0.2, {v:[0, 2, -v * 0.6], sp:2, s:[0.01, 0.028], col:[0x4a2a16, 0x6b3f20]}); puffMist(4, P.x, 1, 0, 0.5, 1.2, 0.35); FX.punch = 1; P.mo = 0.12; }
     else if (e.flee) continue;

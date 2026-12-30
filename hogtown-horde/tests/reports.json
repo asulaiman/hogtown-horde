@@ -66,5 +66,6 @@
 {"said": "Work on a solution to host a shared leaderboard for the game", "eval": "shared-board", "checks": ["a real run is on the shared board", "another player on another device sees it", "one ticket counts once", "with the server down the game still plays"]},
 {"said": "A friend reported the game crashed on phone chrome browser when entering union station", "eval": "union-phone", "checks": ["at most 230 MB of graphics memory", "graphics lost while Union loads", "graphics lost inside Union", "graphics never come back", "an error in one frame"], "phone": 2},
 {"said": "When pucks are shot they can go through objects like cars streetcars etc. They should get knocked down", "eval": "pucks", "checks": ["no puck goes through a car, streetcar, wreck, cone, bin or barrier", "a stopped puck drops to the road", "no puck passes through anything", "nor in Union Station"]},
-{"said": "Do all 3 (new mechanics, 1 of 3: a target to beat)", "eval": "target", "checks": ["the gap to your best is on screen", "the bar and the words give the true gap", "never rounded up to 100%", "right above Run again"]}
+{"said": "Do all 3 (new mechanics, 1 of 3: a target to beat)", "eval": "target", "checks": ["the gap to your best is on screen", "the bar and the words give the true gap", "never rounded up to 100%", "right above Run again"]},
+{"said": "Do all 3 (new mechanics, 2 of 3: risky token lines)", "eval": "risk", "checks": ["each leads at something parked, beside an open lane", "take a whole line", "staying in the lane is a crash", "a toonie pays three tokens"], "eye": 5}
 ]
