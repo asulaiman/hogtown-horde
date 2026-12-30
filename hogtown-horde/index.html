@@ -37,6 +37,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .dist,.enter{text-shadow:0 0 3px #0a111c,0 1px 6px #0a111c,0 0 14px #0a111ccc}
 .dist b{font-size:clamp(30px,6vw,46px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-transform:none}
 .dist span{font-size:14px;font-weight:600;color:var(--bone);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+#hNext{color:var(--sodium)}#hNext:empty{display:none}#hScore.beat{color:var(--sodium)}
 .combo{display:flex;align-items:center;gap:7px;margin-top:3px;opacity:0;transition:opacity .2s;--c:var(--bone);color:var(--c)}.combo.on{opacity:1}
 .dist .combo b{font-size:calc(20px + var(--m,1)*2.5px);line-height:1.1;transform-origin:0 60%;min-width:1.3em}
 .combo i{display:block;width:74px;height:4px;background:#0a111c99}.combo i u{display:block;height:100%;background:var(--c);transform-origin:0 50%}
@@ -58,7 +59,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;background:var(--n
 .pucks p s.on{background:var(--bone)}
 .pucks.got{outline:2px solid var(--sodium);color:var(--sodium)}.pucks.got p s.on{background:var(--sodium)}
 .top{position:absolute;top:8px;right:8px;display:flex;gap:6px}
-@media (max-width:560px){.where{top:46px}.dist{top:40px}.combo{margin-top:28px}}
+@media (max-width:560px){.where{top:46px}.dist{top:40px}#hNext:not(:empty){margin-top:38px}#hNext:empty + .combo{margin-top:28px}}
 
 .hud,.top{z-index:2}
 .top button{
@@ -133,6 +134,11 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
 .board li .s{font:800 17px var(--display)}
 .board .lbnote{margin:6px 0 0;font-size:12px;color:var(--fog)}
 .board .empty{display:block;color:var(--fog);font-size:14px;padding:4px 0}
+.near{width:100%;max-width:420px;display:flex;flex-direction:column;gap:6px}
+.near p{font:800 20px var(--display);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.near i{display:block;position:relative;height:12px;background:var(--rail)}.near i u{display:block;height:100%;background:var(--ttc)}.near.beat i u{background:var(--sodium)}
+.near i s{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-3px;background:var(--bone)}
+.near small{font-size:12px;color:var(--fog)}
 .rank{margin:0;font:800 20px var(--display);letter-spacing:.06em;color:var(--sodium);text-transform:uppercase}
 .againrow{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .ghost{font:600 15px var(--display);letter-spacing:.08em;text-transform:uppercase;background:none;color:var(--bone);border:1px solid #3a4a6a;padding:10px 16px;cursor:pointer}
@@ -144,7 +150,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
     <canvas id="c" aria-label="Hogtown Horde game screen"></canvas>
     <div id="fade" aria-hidden="true"></div>
     <div class="hud" id="hud" hidden>
-      <div class="dist"><b id="hDist">0 m</b><span id="hScore">Score 0</span><div class="combo" id="hCombo" aria-hidden="true"><b id="hMult">×2</b><i><u id="hFuse"></u></i></div><em class="pop" id="hPop" aria-hidden="true"></em></div>
+      <div class="dist"><b id="hDist">0 m</b><span id="hScore">Score 0</span><span id="hNext"></span><div class="combo" id="hCombo" aria-hidden="true"><b id="hMult">×2</b><i><u id="hFuse"></u></i></div><em class="pop" id="hPop" aria-hidden="true"></em></div>
       <div class="where">
         <div class="blade mini"><small id="hDistrict">Union Station</small><strong id="hStreet">Front St W</strong></div>
         <div class="enter" id="hEnter"></div>
@@ -207,6 +213,7 @@ button:focus-visible{outline:3px solid var(--sodium);outline-offset:2px}
         <div><span>Best</span><b id="oBest" class="hot">0</b></div>
       </div>
       <p class="rank" id="oRank"></p>
+      <div class="near" id="oNear"><p id="oNearLine"></p><i aria-hidden="true"><u id="oNearFill"></u><s id="oNearMark"></s></i><small id="oNearNote"></small></div>
       <div class="againrow"><button class="cta" id="again" type="button">Run again</button><button class="ghost" id="rename" type="button">Change name or start</button></div>
       <div class="board"><h2>Leaderboard</h2><ol id="lbOver"></ol><p class="lbnote" id="lbNoteO"></p></div>
     </div>
@@ -260,7 +267,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- state ---------- */
 const S = {mode:'title', t:0, dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, kills:0, tokens:0,
-           bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, muted:false};
+           bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, target:0, beat:false, muted:false};
 const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0, vx:0, mo:0};
 let ents = [], shots = [];
 try { S.best = +localStorage.getItem('hogtown-best') || 0; } catch (e) {}
@@ -2801,7 +2808,7 @@ const belongings = (lane, z) => Math.random() < 0.5 ? add('car', lane, z, {look:
 function reset() {
   for (const e of ents) drop(e); for (const s of shots) scene.remove(s.m);
   ents = []; shots = []; clearSplash(); resetFeel();
-  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20});
+  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false});
   Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0});
   S.tipFor = S.hint = S.toast = null; S.toastT = -9; IN.told = false; if (IN.on) IN.show(false); S.gateK = gateLap(); if (STARTS[START].inside) IN.enter(); else { buildings.forEach(skin); inters.forEach(setInter); }
   $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('pause').textContent = 'Pause';
@@ -2908,10 +2915,15 @@ function recordRun(run) {
   const rows = boardEntries(), pos = rows.findIndex(r => r.at === run.at && r.score === run.score);
   $('oRank').textContent = pos === 0 ? 'New top score!' : pos > 0 ? 'You placed #' + (pos + 1) : '';
 }
+function nearly(sc) { // the caught screen: how near this run came to the best before it. The figures are the real ones, rounded down, so 100% is never shown for a miss
+  const t = S.target, won = sc > t, top = Math.max(sc, t, 1), n = Math.abs(t - sc); $('oNear').classList.toggle('beat', won);
+  $('oNearLine').textContent = !t ? 'Your first score: ' + sc.toLocaleString() : won ? 'New best, by ' + n.toLocaleString() : n ? n.toLocaleString() + ' short of your best' : 'Level with your best';
+  $('oNearFill').style.width = Math.floor(sc / top * 1000) / 10 + '%'; $('oNearMark').style.left = t / top * 100 + '%'; $('oNearMark').hidden = !t;
+  $('oNearNote').textContent = !t ? 'Beat it next run.' : won ? 'The line marks your old best, ' + t.toLocaleString() + '.' : 'You got ' + Math.floor(sc / t * 100) + '% of the way to ' + t.toLocaleString() + '.'; }
 function endGame() {
   S.mode = 'over'; const sc = score(), d = here();
   sfx('stinger', {vol:0.7, vary:0});   // the game-over hit; the chase drums have just cut out
-  if (sc > S.best) { S.best = sc; try { localStorage.setItem('hogtown-best', String(sc)); } catch (e) {} }
+  nearly(sc); if (sc > S.best) { S.best = sc; try { localStorage.setItem('hogtown-best', String(sc)); } catch (e) {} }
   $('overWhere').textContent = d.name;
   $('overLine').textContent = 'The horde caught up with you ' + (IN.on ? 'in the ' : 'on ') + d.street + ', ' + Math.floor(S.dist).toLocaleString() + ' metres after setting out from ' + STARTS[START].at + '.' + (S.bonus > 0 ? ' Style points: ' + S.bonus.toLocaleString() + ', best combo ×' + COMBO.best + '.' : '');
   $('oDist').textContent = Math.floor(S.dist).toLocaleString() + ' m'; $('oScore').textContent = sc.toLocaleString();
@@ -3012,6 +3024,7 @@ function update(dt) {
   const v = S.speed * S.slow * (1 + P.mo), dz = v * dt; FX.v = v; comboTick(dt);
   S.dist += dz; if (IN.on) { IN.step(dz); if (IN.prog > IN.total - 7.5) { IN.leave(); return; } }
   else { scroll(dz); const k = gateLap(); if (k !== S.gateK) { S.gateK = k; IN.told = false; add('gate', 2, SPAWN_Z); } }
+  if (S.target && !S.beat && score() > S.target) { S.beat = true; FX.punch = 1; if (!sfx('chime', {vol:0.6, rate:1.5, vary:0})) tone(880, 0.25, 'triangle', 0.06, 1320); } // past your best: heard once, and the score turns amber
   S.sinceHit += dt; S.cool -= dt; S.banner -= dt;
   if (S.sinceHit > 1.6) S.gap = Math.min(100, S.gap + lerp(3.2, 1.8, Math.min(1, S.dist / 1500)) * dt);
   const dn = IN.on ? 1000 + IN.sec : Math.floor(mapAt() / DLEN); if (dn !== S.lastD) { if (S.lastD >= 0 && !sfx('chime', {vol:0.45, vary:0})) tone(660, 0.18, 'triangle', 0.05, 990); S.lastD = dn; S.banner = 2.8; }
@@ -3173,7 +3186,8 @@ function render() {
   if (!playing) return;
   const dd = here();
   setText('hDist', Math.floor(S.dist).toLocaleString() + ' m');
-  setText('hScore', 'Score ' + score().toLocaleString() + '   Best ' + Math.max(S.best, score()).toLocaleString());
+  { const sc = score(), n = S.target - sc; setText('hScore', 'Score ' + sc.toLocaleString()); setText('hNext', S.target ? S.beat ? 'New best!' : (n + 1).toLocaleString() + ' to beat your best' : ''); // the best as it stood when the run began, so the number only counts down
+    if (hudCache.beat !== S.beat) { hudCache.beat = S.beat; $('hScore').classList.toggle('beat', S.beat); } }
   { const got = S.t - (S.tipFlash || -9) < 1.8; if (hudCache.got !== got) { hudCache.got = got; $('hPucks').parentNode.classList.toggle('got', got); } } // a reload the arrow pointed out lights up the counter
   setText('hDistrict', dd.name); setText('hStreet', dd.street);
   setText('hEnter', 'Now entering ' + (dd.enter || dd.name)); $('hEnter').style.opacity = S.banner > 0 ? 1 : 0;
