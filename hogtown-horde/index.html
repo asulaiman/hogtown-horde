@@ -267,7 +267,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- state ---------- */
 const S = {mode:'title', t:0, dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, kills:0, tokens:0,
-           bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, target:0, beat:false, muted:false};
+           bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, target:0, beat:false, pace:0, calmL:1, muted:false};
 const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0, vx:0, mo:0};
 let ents = [], shots = [];
 try { S.best = +localStorage.getItem('hogtown-best') || 0; } catch (e) {}
@@ -395,7 +395,7 @@ function audioTick() { // rain and city under everything; the horde's groaning s
   SND.amb.gain.setTargetAtTime(m === 'paused' ? 0 : IN.on ? 0.04 : m === 'play' || m === 'dying' ? 0.3 : 0.25, n, 0.4);      // levels from measured loudness: rain about -26 LUFS, a little under the music in play
   const near = clamp(1 - S.gap / 70, 0, 1);   // music: a dark drone under the run and chase drums that drive harder as the horde closes, cut when you are caught. Both are bass-heavy, so they sit well above the rain to carry on phone speakers
   if (SND.drone) SND.drone.gain.setTargetAtTime(m === 'play' ? 1.0 + 0.3 * near : m === 'title' || m === 'over' ? 0.7 : 0, n, m === 'dying' ? 0.08 : 0.8);
-  if (SND.drums) SND.drums.gain.setTargetAtTime(m === 'play' ? 0.55 + 0.75 * Math.max(Math.pow(near, 1.2), 0.45 * FX.heat) : 0, n, m === 'dying' ? 0.05 : 0.6);
+  if (SND.drums) SND.drums.gain.setTargetAtTime(m === 'play' ? (S.pace < 0 ? 0.3 : 0.55) + 0.75 * Math.max(Math.pow(near, 1.2), 0.45 * FX.heat) : 0, n, m === 'dying' ? 0.05 : 0.6);
   windSound(n, FX.v); const heat = m === 'play' ? FX.heat : 0;
   if (SND.pulse) SND.pulse.gain.setTargetAtTime(0.75 * clamp((heat - 0.08) / 0.5, 0, 1), n, m === 'dying' ? 0.05 : 0.7);
   if (SND.hats) { const h = m === 'play' ? [0, 0, 0.3, 0.5, 0.65][COMBO.mult - 1] : 0; if (h !== SND.hatV) { SND.hatV = h; const at = m === 'play' ? onBeat() : n; SND.hats.gain.cancelScheduledValues(n); SND.hats.gain.setTargetAtTime(h, at, h ? 0.04 : 0.12); } } // the hats change on the beat, not mid-bar
@@ -2341,19 +2341,27 @@ function roam(e, dt, kind) { // kind: true = coyote, false = zombie, 'car'. Retu
   return stuck || (!e.hop && !!blockerAt(e.x, e, car ? brake : 0.8, coyote)); // still mid-sidestep: hold back rather than clip through
 }
 function zombie(lane, z, fast) { const d = dIndex(mapAt() - z); return add('zombie', lane, z, {fast, vs: (fast ? rnd(5, 7) : rnd(1, 2.2)) * (1 + 1.3 * clamp((S.dist - 600) / 2400, 0, 1)), top: d === 1 ? 0x3b4252 : pick(ZTOP), tie: d === 1}); }
+// the shape of a district: a quiet stretch on the way in, the usual street a touch more open, then a surge to the end of it. The first 500 m of a run, and Union Station, keep an even pace
+const CALM = 90, SURGE = 330, paceAt = z => { const leg = (((mapAt() - z) % DLEN) + DLEN) % DLEN; return IN.on || S.dist - z < 480 ? 0 : leg < CALM ? -1 : leg >= SURGE ? 1 : 0; };
+function quietRow(z) { // nothing to dodge: a few tokens to follow, and first of all a puck, or a coffee if the horde is close
+  const l = S.calmL = clamp((S.calmL === undefined ? 1 : S.calmL) + pick([-1, 1]), 0, 2), k = Math.floor((mapAt() - z) / DLEN), first = S.calmK !== k; S.calmK = k; tokens(l, z - 6, 4, false);
+  if (first) add(S.gap < 45 || S.pucks >= 9 ? 'coffee' : 'puck', l, z - 16, {y:0.85}); S.nextRow = S.dist + 26; }
 function spawnRow(z = SPAWN_Z) {
   if (IN.on ? IN.prog - z > IN.total - 16 : nearGate(z)) { S.nextRow = S.dist + 6; return; } IN.food = IN.on && ROOMS[roomAt(Math.floor((IN.prog - z) / BAYL))].name === 'Food Court';
+  const pace = paceAt(z); if (pace < 0) return quietRow(z);
   const d = Math.min(1, S.dist / 1500), easy = S.dist < 160, here = DISTRICTS[dIndex(mapAt() - z)], label = here.car;
   const opts = easy ? [['single', 3], ['zomb', 2], ['scaf', 1.5], ['low3', 1]] :
     [['single', 2], ['low3', 2], ['scaf', 2], ['tram', 1.6 + d], ['cars', 1.5 + d], ['zomb', 2.5], ['zline', d * 1.5], ['runner', d * 2], ['combo', d * 1.8 + 0.3], ['coyotes', S.dist > 220 ? (1.1 + d) * (here.name === 'Rosedale' ? 3 : here.name === 'Thornhill' ? 2 : 1) : 0], ['cyclist', S.dist > 180 ? 1.4 : 0], ['celeb', S.dist > 260 ? 0.9 : 0]];
   if (IN.on) for (const o of opts) if (['tram', 'combo', 'coyotes', 'cyclist', 'scaf'].includes(o[0])) o[1] = 0; else if (o[0] === 'zomb' || o[0] === 'cars') o[1] *= 1.3; // no streetcars, bikes, coyotes or scaffolding in the station
   if (loadWait(/^(bike|cyclist)/)) for (const o of opts) if (o[0] === 'cyclist') o[1] = 0; // wait for the real riders rather than show the plain stand-in
+  const hush = paceAt(z + 60) < 0; if (hush) for (const o of opts) if (['runner', 'coyotes'].includes(o[0])) o[1] = 0; // nothing fast just past the quiet stretch: it would come back into it
+  if (pace > 0) for (const o of opts) o[1] *= o[0] === 'single' ? 0.4 : ['zline', 'runner', 'combo', 'coyotes'].includes(o[0]) ? 1.4 : 1;
   let tot = 0; for (const o of opts) tot += o[1];
   let r = Math.random() * tot, p = opts[0][0]; for (const o of opts) { if ((r -= o[1]) <= 0) { p = o[0]; break; } }
   if (here.noTram && (p === 'tram' || p === 'combo')) p = 'cars';
-  const order = [0, 1, 2].sort(() => Math.random() - 0.5), one = p === 'single' && !easy && Math.random() < 0.3, risk = !IN.on && !easy && (one || p === 'tram' || p === 'cars') && Math.random() < 0.4, tok = risk || Math.random() < 0.6;
+  const order = [0, 1, 2].sort(() => Math.random() - 0.5), one = p === 'single' && !easy && Math.random() < 0.3, risk = !IN.on && !easy && (one || p === 'tram' || p === 'cars') && paceAt(z - RISK_ROOM - 8) >= 0 && Math.random() < 0.4, tok = risk || Math.random() < 0.6;
   if (risk) { if (Math.abs(order[0] - order[2]) === 2) order.push(order.splice(1, 1)[0]); z -= RISK_ROOM; } const [a, b, c] = order; // the way out is the very next lane
-  const car = (l, zz, still) => { const dr = still ? {} : driveOpts(); if (IN.on) return belongings(l, zz); if (!dr.drive && MODELS.wrecks && Math.random() < 0.3 + 0.25 * d) return wreck(l, zz); const k = Math.random(), kind = k < 0.34 ? 'suv' : k < 0.56 ? 'sedan' : k < 0.7 ? 'ev' : k < 0.8 ? 'compact' : k < 0.91 ? 'taxi' : 'police'; const e = add('car', l, zz, {kind, col: kind === 'taxi' ? 0xe8761c : kind === 'police' ? 0x45494f : pick(CAR_COLS), skew: rnd(-0.12, 0.12), ...dr}); if (kind === 'suv' || kind === 'police' || kind === 'ev') e.y1 = 1.4; if (kind === 'compact') e.len = 3.6; return e; };
+  const car = (l, zz, still) => { const dr = still || hush ? {} : driveOpts(); if (IN.on) return belongings(l, zz); if (!dr.drive && MODELS.wrecks && Math.random() < 0.3 + 0.25 * d) return wreck(l, zz); const k = Math.random(), kind = k < 0.34 ? 'suv' : k < 0.56 ? 'sedan' : k < 0.7 ? 'ev' : k < 0.8 ? 'compact' : k < 0.91 ? 'taxi' : 'police'; const e = add('car', l, zz, {kind, col: kind === 'taxi' ? 0xe8761c : kind === 'police' ? 0x45494f : pick(CAR_COLS), skew: rnd(-0.12, 0.12), ...dr}); if (kind === 'suv' || kind === 'police' || kind === 'ev') e.y1 = 1.4; if (kind === 'compact') e.len = 3.6; return e; };
   const wreck = (l, zz) => { const ks = Object.keys(MODELS.wrecks), k = ks[Math.floor(Math.random() * ks.length)], ud = MODELS.wrecks[k].userData, e = add('car', l, zz, {wreck:k, kind:'wreck', skew:rnd(-0.18, 0.18), hint:'Wreck! Jump or dodge'});
     e.hw = 0.95; e.len = Math.max(3.6, (ud.len || 4.5) - 0.35); e.y1 = Math.min(1.4, (ud.top || 1.3) - 0.05); return e; };
   function driveOpts() { const k2 = clamp((S.dist - 900) / 2400, 0, 1); return Math.random() < k2 * 0.75 ? {drive:true, vs:rnd(4, 7 + 6 * k2), skew:0, hint:'Oncoming car! Dodge'} : {}; }
@@ -2375,7 +2383,7 @@ function spawnRow(z = SPAWN_Z) {
     case 'celeb': { const who = ['ford', 'drake', 'chow'][(S.celebN = (S.celebN || 0) + 1) % 3], e = add('zombie', a, z, {who, vs:rnd(1, 1.6)}); if (who === 'ford') e.hw = 0.52; if (tok) tokens(b, z, 5, false); len = 5; break; }
     case 'combo': add('tram', a, z - 7.5, {label}); car(b, z - 4); zombie(c, z - 8, false); len = 16; break;
   }
-  const rest = S.speed * (lerp(1.25, 0.72, d) + Math.random() * lerp(0.6, 0.35, d)) * (IN.on && !easy ? 0.8 : 1); // no streetcars or coyotes indoors, so the rows come closer together
+  const rest = S.speed * (lerp(1.25, 0.72, d) + Math.random() * lerp(0.6, 0.35, d)) * (IN.on && !easy ? 0.8 : pace > 0 ? lerp(0.86, 0.7, clamp((S.dist - 500) / 3000, 0, 1)) : S.dist - z < 480 ? 1 : 1.1); // no streetcars or coyotes indoors, so the rows come closer together
   const r2 = Math.random(), pl0 = Math.floor(Math.random() * 3), pl = pl0 === lurkLane ? (pl0 + 1) % 3 : pl0, pz = z - len - rest * 0.5;
   if (r2 < 0.22 && S.pucks < 9) add('puck', pl, pz, {y:0.8});
   else if (r2 < 0.22 + (S.gap < 45 ? 0.16 : 0.05)) add('coffee', pl, pz, {y:0.85});
@@ -2511,7 +2519,7 @@ function style(label, pts, counted, k) { // k: 0-1, how good it was; counted: po
   if (m === 5 && !COMBO.puck) { COMBO.puck = true; S.pucks = Math.min(9, S.pucks + 1); S.tipFlash = S.t; sfx('puckGet', {vol:0.4}); } }  // reaching x5 earns a puck, once per combo
 function comboLose() { if (COMBO.mult > 1 && S.mode === 'play') { const el = $('hCombo'); if (el.animate && !REDUCED) el.animate([{transform:'translateX(-5px) rotate(-2deg)'}, {transform:'translateX(5px) rotate(1deg)'}, {transform:'none'}], {duration:240}); } comboSet(0); COMBO.t = 0; COMBO.puck = false; }
 function comboTick(dt) { if (COMBO.n && (COMBO.t -= dt) <= 0) { if (COMBO.mult > 1) { comboSet(TIER[COMBO.mult - 1] - 1); COMBO.t = COMBO.win * 0.6; COMBO.puck = false; } else comboLose(); } // runs out: slips one step at a time
-  FX.heat = lerp(FX.heat, 0.4 * clamp((FX.v - 11) / 9, 0, 1) + 0.6 * (COMBO.mult - 1) / 4, Math.min(1, dt * 1.5)); FX.punch = Math.max(0, FX.punch - dt * 2.6); }
+  FX.heat = lerp(FX.heat, (0.4 * clamp((FX.v - 11) / 9, 0, 1) + 0.6 * (COMBO.mult - 1) / 4) * (S.pace < 0 ? 0.35 : 1) + (S.pace > 0 ? 0.25 : 0), Math.min(1, dt * 1.5)); FX.punch = Math.max(0, FX.punch - dt * 2.6); }
 function comboPop(label, got, k, up) { const el = $('hPop'); el.textContent = label + ' +' + got; if (!el.animate) return; const s = 1 + (REDUCED ? 0 : 0.14 + 0.3 * k), a = REDUCED ? 0 : rnd(-3, 3);
   if (comboPop.a) comboPop.a.cancel(); comboPop.a = el.animate([{opacity:0, transform:'scale(' + s + ') rotate(' + a + 'deg)'}, {opacity:1, transform:'scale(1)', offset:0.14}, {opacity:1, offset:0.75}, {opacity:0, transform:'translateY(-6px)'}], {duration:1100 + 300 * k, fill:'forwards'});
   if (up && !REDUCED) $('hMult').animate([{transform:'scale(' + (1.35 + 0.1 * COMBO.mult) + ')'}, {transform:'scale(1)'}], {duration:320, easing:'cubic-bezier(.2,1.6,.4,1)'}); }
@@ -2813,7 +2821,7 @@ const belongings = (lane, z) => Math.random() < 0.5 ? add('car', lane, z, {look:
 function reset() {
   for (const e of ents) drop(e); for (const s of shots) scene.remove(s.m);
   ents = []; shots = []; clearSplash(); resetFeel();
-  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false});
+  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false, pace:0, calmL:1, calmK:-1});
   Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, phase:0});
   S.tipFor = S.hint = S.toast = null; S.toastT = -9; IN.told = false; if (IN.on) IN.show(false); S.gateK = gateLap(); if (STARTS[START].inside) IN.enter(); else { buildings.forEach(skin); inters.forEach(setInter); }
   $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('pause').textContent = 'Pause';
@@ -3030,6 +3038,7 @@ function update(dt) {
   S.dist += dz; if (IN.on) { IN.step(dz); if (IN.prog > IN.total - 7.5) { IN.leave(); return; } }
   else { scroll(dz); const k = gateLap(); if (k !== S.gateK) { S.gateK = k; IN.told = false; add('gate', 2, SPAWN_Z); } }
   if (S.target && !S.beat && score() > S.target) { S.beat = true; FX.punch = 1; if (!sfx('chime', {vol:0.6, rate:1.5, vary:0})) tone(880, 0.25, 'triangle', 0.06, 1320); } // past your best: heard once, and the score turns amber
+  { const p = paceAt(0); if (p !== S.pace) { S.pace = p; if (p > 0) sfx('hordeSwell', {vol:0.4, vary:0}); } } // the horde is heard as the surge begins; the music follows S.pace
   S.sinceHit += dt; S.cool -= dt; S.banner -= dt;
   if (S.sinceHit > 1.6) S.gap = Math.min(100, S.gap + lerp(3.2, 1.8, Math.min(1, S.dist / 1500)) * dt);
   const dn = IN.on ? 1000 + IN.sec : Math.floor(mapAt() / DLEN); if (dn !== S.lastD) { if (S.lastD >= 0 && !sfx('chime', {vol:0.45, vary:0})) tone(660, 0.18, 'triangle', 0.05, 990); S.lastD = dn; S.banner = 2.8; }

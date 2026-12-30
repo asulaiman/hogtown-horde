@@ -29,6 +29,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 
 - The runner stays at z = 0 and the world moves toward +z. Lanes are x = -2.4, 0, 2.4; `SPAWN_Z` is -135. Each district is 500 m (`DLEN`); `DISTRICTS` sets the order and the loop.
 - `spawnRow()` picks what comes next, `add(type, lane, z, opts)` makes it, `build()` makes its mesh. `hw`, `len`, `y0`, `y1` are the hit box; `SOLID`, `LOWS` and `leapable()` decide what foes do about it; `keepApart()` keeps things out of each other.
+- `paceAt()` shapes each district: quiet for 90 m, the usual street, a surge from 330 m. `toonies()` lays the risky token lines. `S.target` is the best score when the run began.
 - `IN` is Union Station: `ROOMS` made of 12 m bays, cached in `IN.kits`. `IN.load()` fetches and builds it behind the loading screen, only when the player goes in. Indoor obstacles are in `low()`, `belongings()` and `LOOKS`.
 - `LOAD` queues every model and photo. `LOAD_FIRST` is what the first run waits for; the rest follows one file at a time. `loading()` shows the loading screen and runs a generator in 12 ms slices.
 - `?classic` = light built-in models, `?toon` = the cartoon zombies, `?nosound` = silent. `window.__hogtown` exposes the game to tests.
