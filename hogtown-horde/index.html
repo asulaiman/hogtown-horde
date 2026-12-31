@@ -271,7 +271,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- state ---------- */
 const S = {mode:'title', t:0, dist:0, speed:11, slow:1, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, tokens:0,
-           bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, target:0, beat:false, pace:0, calmL:1, muted:false};
+           bonus:0, shift:0, cool:0, nextRow:40, banner:0, lastD:-1, dying:0, best:0, target:0, beat:false, pace:0, calmL:1, cupAt:-1e9, muted:false};
 const P = {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, chg:-1, chgBy:'', power:1, power2:1, phase:0, vx:0, mo:0};
 let ents = [], shots = [];
 try { S.best = +localStorage.getItem('hogtown-best') || 0; } catch (e) {}
@@ -2357,9 +2357,10 @@ function zombie(lane, z, fast) { const d = dIndex(mapAt() - z); return add('zomb
 // the shape of a district: a quiet stretch on the way in, the usual street a touch more open, then a surge to the end of it. The first 500 m of a run, and Union Station, keep an even pace
 const CALM = 90, SURGE = 330, paceAt = z => { const leg = (((mapAt() - z) % DLEN) + DLEN) % DLEN; return IN.on || S.dist - z < 480 ? 0 : leg < CALM ? -1 : leg >= SURGE ? 1 : 0; };
 const cupOdds = m => lerp(1, 0.2, clamp((m - 500) / 4500, 0, 1)); // Tim Hortons runs dry: as many cups as ever for the first 500 m, thinning to one in five by 5 km
+const CUP_GAP = 150, cupDue = at => at - S.cupAt >= CUP_GAP, cup = (l, z) => { S.cupAt = S.dist - z; return add('coffee', l, z, {y:0.85}); }; // metres of road between cups: further than you can see (SPAWN_Z), so never two in view
 function quietRow(z) { // nothing to dodge: a few tokens to follow, and first of all a puck, or a coffee if the horde is close
   const l = S.calmL = clamp((S.calmL === undefined ? 1 : S.calmL) + pick([-1, 1]), 0, 2), k = Math.floor((mapAt() - z) / DLEN), first = S.calmK !== k; S.calmK = k; tokens(l, z - 6, 4, false);
-  if (first) add((S.gap < 45 || S.pucks >= 9) && Math.random() < cupOdds(S.dist - z) ? 'coffee' : 'puck', l, z - 16, {y:0.85}); S.nextRow = S.dist + 26; }
+  if (first) { if ((S.gap < 45 || S.pucks >= 9) && cupDue(S.dist - z + 16) && Math.random() < cupOdds(S.dist - z)) cup(l, z - 16); else add('puck', l, z - 16, {y:0.85}); } S.nextRow = S.dist + 26; }
 function spawnRow(z = SPAWN_Z) {
   if (IN.on ? IN.prog - z > IN.total - 16 : nearGate(z)) { S.nextRow = S.dist + 6; return; } IN.food = IN.on && ROOMS[roomAt(Math.floor((IN.prog - z) / BAYL))].name === 'Food Court';
   const pace = paceAt(z); if (pace < 0) return quietRow(z);
@@ -2401,7 +2402,7 @@ function spawnRow(z = SPAWN_Z) {
   const rest = S.speed * (lerp(1.25, 0.72, d) + Math.random() * lerp(0.6, 0.35, d)) * (IN.on && !easy ? 0.8 : pace > 0 ? lerp(0.86, 0.7, clamp((S.dist - 500) / 3000, 0, 1)) : S.dist - z < 480 ? 1 : 1.1); // no streetcars or coyotes indoors, so the rows come closer together
   const r2 = Math.random(), pl0 = Math.floor(Math.random() * 3), pl = pl0 === lurkLane ? (pl0 + 1) % 3 : pl0, pz = z - len - rest * 0.5;
   if (r2 < 0.22 && S.pucks < 9) add('puck', pl, pz, {y:0.8});
-  else if (r2 >= 0.22 && r2 < 0.22 + (S.gap < 45 ? 0.16 : 0.05) * cupOdds(S.dist - z)) add('coffee', pl, pz, {y:0.85});
+  else if (r2 >= 0.22 && r2 < 0.22 + (S.gap < 45 ? 0.16 : 0.05) * cupOdds(S.dist - z) && cupDue(S.dist - pz)) cup(pl, pz);
   S.nextRow = S.dist + len + rest + (risk ? RISK_ROOM : 0);
 }
 
@@ -2836,7 +2837,7 @@ const belongings = (lane, z) => Math.random() < 0.5 ? add('car', lane, z, {look:
 function reset() {
   for (const e of ents) drop(e); for (const s of shots) scene.remove(s.m);
   ents = []; shots = []; clearSplash(); resetFeel();
-  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false, pace:0, calmL:1, calmK:-1});
+  Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false, pace:0, calmL:1, calmK:-1, cupAt:-1e9});
   Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, chg:-1, phase:0});
   S.tipFor = S.hint = S.toast = null; S.toastT = -9; IN.told = false; if (IN.on) IN.show(false); S.gateK = gateLap(); if (STARTS[START].inside) IN.enter(); else { buildings.forEach(skin); inters.forEach(setInter); }
   $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('pause').textContent = 'Pause';

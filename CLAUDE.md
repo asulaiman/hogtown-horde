@@ -50,6 +50,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - Zombies jump over low obstacles and duck under scaffolding. They do not walk round.
 - Coyotes never get stuck. Cyclists can be knocked off with a puck, with a real fall and a points bonus.
 - There is always a way through every row.
+- Tim Hortons cups are at least `CUP_GAP` (150 m) apart, so never two in view.
 - Union Station has no scaffolding, baggage carts, streetcars, bikes or coyotes. It has wet-floor signs, suitcases, loaded shopping carts, and people sheltering with their belongings.
 - People sheltering are people, not targets: go round them only; pucks do nothing to them; no points for passing close; zombies leave them alone.
 
@@ -60,8 +61,8 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 
 **Sound**
 - Puck shot, coyotes (howl and yelp) and music must be clearly audible on a phone. Splashes stay in the background.
-- Audio starts on the first tap and plays through the iPhone silent switch.
 - A streetcar is heard only near one: its level follows its distance (`tramTick()`), and its bell rings only for a runner in its lane.
+- Audio starts on the first tap and plays through the iPhone silent switch.
 
 **Loading**
 - First run: about 8 MB compressed before it can start; the eval's limit is 11. Never add a file to `LOAD_FIRST` unless the first 300 m need it.
