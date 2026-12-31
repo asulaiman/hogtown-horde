@@ -24,6 +24,7 @@ Every check here comes from something a player reported or asked for. `reports.j
 | `lose-puck` | "When you get hit you should lose a puck make that visible" | Every kind of hit takes exactly one puck, never below zero, and none is taken while the runner is still flashing from the last one. A puck is seen flying off the runner and landing on the road, and the counter turns red with "−1 puck", in reduced motion too |
 | `range` | "Limit the distance a puck can travel" | A puck with nothing in its way drops to the road by 55 m ahead of the runner (it used to fly 110 m) and lies there. A zombie beyond that is safe, one at 35 m is not, and a puck lying on the road hurts nothing |
 | `charge` | "Long tap to generate power that is used to fire the puck dont offer up max power via just a tap" | With the real key, the Shoot button and a finger on the street: a tap goes 20 m at most and misses a zombie further off; the longer the hold, the further, up to 45 m or more. Nothing fires until it is let go. A bar at the runner's feet fills, and the stick is held back. A quick swipe never fires; a held shot survives a lane change by the same finger or another. A hit or a pause empties it |
+| `streetcar-sound` | "the ttc sounds play regardless of proximity from street cars. Theyre non stop" | Listens to what is playing, in real time: nothing from a streetcar with the nearest one over 45 m away, clear beside one, 6 seconds at most for each one (the whole 17 second recording used to play), quiet more than half the time on a streetcar street, silent while paused. The bell rings only for a runner in its lane |
 | `cups` | "Tim hortons cup supply should become sparser as you progress through" | Cups a kilometre, counted on the road with the horde close and with it far: fewer at 2.5 km than at the start, and at most 45% as many past 5 km, but never none |
 | `recovery` | "Plays too easy now" | After a hit the lead grows back at the old pace at the start of a run, more slowly with distance, and past 3 km takes 30 s or more to win back a zombie bite (it was 20 s). It never stops growing |
 | `controls` | "jump mechanics should be a bit more forgiving", "gets hit even when timing the slide properly", "show a shooting the puck motion" | Jump works over a 0.4 s or wider window of timing, slide 0.6 s, lane change in 0.3 s, slapshot plays and the puck leaves at the strike |
@@ -58,7 +59,7 @@ Look at portrait 390x780 and landscape 800x450. Fail it if any answer is no.
 1. Cold load on mobile data, private tab: seconds until you can run, and any hitch in the first minute.
 2. Walk into Union on an Android phone with 4 GB of memory or less, in Chrome, with other apps open: no crash, length of the loading screen, then smooth? Run right through and out again: any hitch near the exit?
 3. Frame rate in the Food Court and Chinatown, the two heaviest places.
-4. Sound with the silent switch on: music, puck shot, coyote howl; splash not annoying.
+4. Sound with the silent switch on: music, puck shot, coyote howl; splash not annoying; streetcars heard only as they go by.
 5. Lane change, double jump and slide: do they feel immediate? Hold a shot with one thumb while steering with it, then with the other: does it ever shoot when you only meant to swipe, or lose the shot?
 6. Lock the phone mid-run and come back: paused, and sound returns?
 

@@ -74,5 +74,6 @@
 {"said": "Limit the distance a puck can travel", "eval": "range", "checks": ["drops to the road within 55 m", "out of reach is not hit", "in reach still is"]},
 {"said": "Long tap to generate power that is used to fire the puck dont offer up max power via just a tap", "eval": "charge", "checks": ["a tap is a weak shot", "the longer the hold the further", "nothing fires until it is let go", "a bar shows the power", "a quick swipe does not shoot", "steer while holding"], "phone": 5},
 {"said": "Tim hortons cup supply should become sparser as you progress through", "eval": "cups", "checks": ["fewer cups at 2.5 km than at the start", "at most 45% as many past 5 km", "but they never run out"]},
-{"said": "Plays too easy now (the lead on the horde grew back faster than hits took it)", "eval": "recovery", "checks": ["past 3 km a bite takes 30 s or more", "slower with distance", "never stops"]}
+{"said": "Plays too easy now (the lead on the horde grew back faster than hits took it)", "eval": "recovery", "checks": ["past 3 km a bite takes 30 s or more", "slower with distance", "never stops"]},
+{"said": "the ttc sounds play regardless of proximity from street cars. Theyre non stop. Contribute to needless noise", "eval": "streetcar-sound", "checks": ["no streetcar sound with the nearest one over 45 m away", "still heard clearly beside one", "the bell rings only for a runner in its lane", "each streetcar is heard for 6 seconds at most", "quiet more than half the time"], "phone": 4}
 ]

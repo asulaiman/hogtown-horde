@@ -61,6 +61,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 **Sound**
 - Puck shot, coyotes (howl and yelp) and music must be clearly audible on a phone. Splashes stay in the background.
 - Audio starts on the first tap and plays through the iPhone silent switch.
+- A streetcar is heard only near one: its level follows its distance (`tramTick()`), and its bell rings only for a runner in its lane.
 
 **Loading**
 - First run: about 8 MB compressed before it can start; the eval's limit is 11. Never add a file to `LOAD_FIRST` unless the first 300 m need it.

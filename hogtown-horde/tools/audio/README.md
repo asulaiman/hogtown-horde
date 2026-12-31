@@ -10,7 +10,7 @@ python3 build.py <dir of Freesound HQ previews named <id>.mp3> ../../audio
 |---|---|---|
 | `audio/amb.mp4` | Stereo loop, 28 s: rain on a Toronto street under distant Toronto traffic | Always on, quieter on the title and gone while paused |
 | `audio/horde.mp4` | Stereo loop, 11.5 s: a crowd of zombies groaning | Swells as your lead on the horde shrinks; full when you are caught |
-| `audio/tram.mp4` | A TTC streetcar passing, binaural, recorded in Toronto | Started so its loudest moment lands as you run past a streetcar, panned to its side |
+| `audio/tram.mp4` | A TTC streetcar passing, binaural, recorded in Toronto | Joined partway, 30 m ahead of a streetcar, so its loudest moment lands as you run past, panned to its side |
 | `audio/drone.mp4` | Stereo loop, 30 s: a dark drone (music bed) | Under the whole run (well above the rain: it is bass-heavy, so it needs the level to carry on phone speakers), louder as the horde closes; quieter on the title and results screens |
 | `audio/drums.mp4` | Stereo loop, 64 beats at 140 bpm: cinematic chase drums | Always on in a run, driving harder (to over twice the level) as the horde closes in; cut when you are caught |
 | `audio/sfx.mp4` + `sfx.json` | Mono sprite of one-shots, several takes each: `step` 8, `splash` 6, `groan` 16, `shot` 4, `thwack` 2, `windup` 2, `hordeSwell`, `tramBell`, plus `howl` 4, `yelp`, `bell` 2, `brake`, `crash` 3, `horn` 3, `carPass`, `thunder` 3, `whoosh` 6, `grunt` 4, `skid` 3, `hurt` 3, `hit`, `bite`, `token` 2, `puckGet` 4, `coffee`, `chime`, `stinger`, `dry` | See below |
@@ -19,7 +19,7 @@ python3 build.py <dir of Freesound HQ previews named <id>.mp3> ../../audio
 - **Zombies:** each zombie within about 40 m groans every 3–6.5 s, panned and attenuated by distance, at most three at once. Hits get a stick thwack and a groan.
 - **Slapshot:** a stick swish on the wind-up; at the strike a real puck crack, layered with a stick slap and soft-saturated so a 2 ms spike doesn't set its level.
 - **Game over:** a horror stinger as the results come up.
-- **Streetcars:** the bell as one comes into view, then the recorded pass-by.
+- **Streetcars:** the recorded pass-by, its level following the distance to the car (silent from 30 m ahead, `TRAM_EAR`), and the bell only when the runner is in its lane.
 - **Runner:** a whoosh on a lane switch, a grunt on the jump (whoosh and grunt on the double jump), a skid on a slide, a dry click when out of pucks. Getting hit is a thud (or a bite) and a pain grunt.
 - **Street:** coyotes howl as they come into view and again up close (the howls are compressed so they carry over the rain), and yelp twice with a thud when hit; cyclists ring their bell, squeak to a stop and crash when knocked down; driving cars honk and pass on the wet road (timed like the streetcar); thunder follows each lightning flash.
 - **Pickups:** a TTC token clinks, a puck clacks, a Tim Hortons cup is a sip. A new district plays the old TTC subway chime.

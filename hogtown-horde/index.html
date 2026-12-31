@@ -353,7 +353,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ac
 
 /* ---------- recorded sound: Freesound CC0 field recordings and foley, cut and encoded by tools/audio/build.py (credits in img/CREDITS.md) ---------- */
 let sfxBus = null, ambBus = null, musLp = null, musBus = null;
-const SND = {buf:{}, map:null, last:{}, loading:false, amb:null, horde:null, groans:0, n:{}};
+const SND = {buf:{}, map:null, last:{}, loading:false, amb:null, horde:null, groans:0, trams:[], n:{}};
 function loadSounds() {
   if (SND.loading || !ac || /[?&]nosound\b/.test(location.search)) return; SND.loading = true;
   const dec = ab => new Promise((ok, no) => { const r = ac.decodeAudioData(ab, ok, no); if (r && r.then) r.then(ok, no); }); // old Safari: callbacks only
@@ -364,7 +364,7 @@ function loadSounds() {
 function voice(buf, t0, d, o) { // one buffer slice through gain and pan into the effects bus
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.playbackRate.value = o.rate || 1; g.gain.value = o.vol == null ? 1 : o.vol;
   let n = src.connect(g); if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -0.9, 0.9); n = n.connect(p); }
-  n.connect(sfxBus); src.start(ac.currentTime + (o.delay || 0), t0, d); return src;
+  n.connect(sfxBus); src.start(ac.currentTime + (o.delay || 0), t0, d); src.vol = g.gain; return src;
 }
 function sfx(name, o = {}) { // a random take (never the same twice running), pitch varied a little; false when the recordings are not in yet
   if (S.muted || !ac || !SND.buf.sfx || !SND.map) return false;
@@ -400,7 +400,7 @@ function audioTick() { // rain and city under everything; the horde's groaning s
   const near = clamp(1 - S.gap / 70, 0, 1);   // music: a dark drone under the run and chase drums that drive harder as the horde closes, cut when you are caught. Both are bass-heavy, so they sit well above the rain to carry on phone speakers
   if (SND.drone) SND.drone.gain.setTargetAtTime(m === 'play' ? 1.0 + 0.3 * near : m === 'title' || m === 'over' ? 0.7 : 0, n, m === 'dying' ? 0.08 : 0.8);
   if (SND.drums) SND.drums.gain.setTargetAtTime(m === 'play' ? (S.pace < 0 ? 0.3 : 0.55) + 0.75 * Math.max(Math.pow(near, 1.2), 0.45 * FX.heat) : 0, n, m === 'dying' ? 0.05 : 0.6);
-  windSound(n, FX.v); const heat = m === 'play' ? FX.heat : 0;
+  tramTick(n); windSound(n, FX.v); const heat = m === 'play' ? FX.heat : 0;
   if (SND.pulse) SND.pulse.gain.setTargetAtTime(0.75 * clamp((heat - 0.08) / 0.5, 0, 1), n, m === 'dying' ? 0.05 : 0.7);
   if (SND.hats) { const h = m === 'play' ? [0, 0, 0.3, 0.5, 0.65][COMBO.mult - 1] : 0; if (h !== SND.hatV) { SND.hatV = h; const at = m === 'play' ? onBeat() : n; SND.hats.gain.cancelScheduledValues(n); SND.hats.gain.setTargetAtTime(h, at, h ? 0.04 : 0.12); } } // the hats change on the beat, not mid-bar
   if (m === 'play' && S.gap < 28 && S.t - (SND.heartT || 0) > lerp(0.42, 0.85, S.gap / 28)) { SND.heartT = S.t; const v = 0.13 * (1 - S.gap / 34); tone(96, 0.13, 'sine', v, 44); setTimeout(() => tone(82, 0.12, 'sine', v * 0.7, 40), 130); } // your own heartbeat when they are nearly on you
@@ -411,10 +411,15 @@ function groan(e, k = 1) { // a zombie's moan, placed by where it is; at most th
   const s = sfx('groan', {vol:k * clamp(1.6 / (1 + d * 0.13), 0.06, 1) * 0.85, pan:(e.x - P.x) / 7, rate:e.who ? 0.86 : rnd(0.9, 1.08), vary:0});
   if (s) { SND.groans++; s.onended = () => { SND.groans--; }; } return !!s;
 }
-function tramSound(e, v) { // the bell as it comes into view, then a real TTC streetcar recording timed to be loudest as you pass it
-  if (!e.bell && e.z > -62) { e.bell = true; sfx('tramBell', {vol:0.45, pan:(e.x - P.x) / 6, vary:0.02}); }
-  const m = SND.map && SND.map.tram; if (e.pass || !m || !SND.buf.tram || S.muted || v <= 0) return;
-  if (e.z > -v * m.peak) { e.pass = true; SND.n.tram = (SND.n.tram || 0) + 1; voice(SND.buf.tram, 0, m.dur, {vol:1, pan:(e.x - P.x) / 4.5}); }
+const TRAM_EAR = 30, TRAM_TAIL = 12; // metres from a streetcar's nearest end at which it goes silent: ahead of the runner, and behind
+function tramSound(e, v) { // a real TTC streetcar recording, heard only near one and timed to be loudest as you pass it. The bell is a warning: only for a runner in its lane
+  const d = -e.z - e.len / 2; if (!e.bell && d < v * 2.2 && d > 2 && Math.abs(e.x - P.x) < 1.2) { e.bell = true; sfx('tramBell', {vol:0.45, pan:0, vary:0.02}); }
+  const m = SND.map && SND.map.tram; if (e.pass || !m || !SND.buf.tram || S.muted || v <= 0 || d > TRAM_EAR || e.z > 0) return;
+  const t0 = Math.max(0, m.peak + e.z / v), src = voice(SND.buf.tram, t0, m.dur - t0, {vol:0, pan:(e.x - P.x) / 4.5}); e.pass = true; SND.n.tram = (SND.n.tram || 0) + 1; SND.trams.push({e, src});
+}
+function tramTick(n) { // each streetcar's level follows its distance, every frame. Gone, paused or caught: it stops, and picks up at the right place if the run goes on
+  SND.trams = SND.trams.filter(({e, src}) => { const on = S.mode === 'play' && ents.includes(e), d = Math.max(0, Math.abs(e.z) - e.len / 2);
+    src.vol.setTargetAtTime(on ? Math.pow(clamp(1 - d / (e.z < 0 ? TRAM_EAR : TRAM_TAIL), 0, 1), 2) : 0, n, 0.08); if (!on) { src.stop(n + 0.5); e.pass = false; } return on; });
 }
 
 /* ---------- renderer ---------- */
