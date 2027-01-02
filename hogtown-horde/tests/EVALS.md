@@ -13,6 +13,8 @@ Every check here comes from something a player reported or asked for. `reports.j
 | `shared-board` | "host a shared leaderboard for the game" | Two players on two browsers with the real server code: both see the same board, one row a player, impossible and repeated runs refused, floods stopped, the game carries on when the server is down |
 | `smooth` | "a lag at the beginning and some more just before you enter union station" | Three runs from the start to the Union entrance: hardly any shader compiled, no big model landing, a quality drop that compiles nothing, hardly any slow frames |
 | `union-phone` | "the game crashed on phone chrome browser when entering union station", "union should be flushed from memory after the user exits" | On a phone-sized touch screen at full quality: going into Union needs at most 230 MB of graphics memory (it was about 400) and no more than the street. The street's pictures are back before the way out. Coming out empties Union from graphics memory and ordinary memory: at most 260 MB (it was 276), no rooms, props or photos kept, and a second trip leaves no more behind than the first. When the browser takes the graphics away (WebGL context loss) while Union loads or inside it, the run carries on with a normal picture; if they never come back, the score is saved and the player is told. An error in one frame does not stop the game. Counts what the game asks for, not what a real phone's driver uses |
+| `casa` | "Build casa loma first" | The gate turns up in Midtown and cannot be entered from the side; Great Hall, Peacock Alley, Conservatory, tunnel, stables in that order; out in Midtown, flushed. Its start button, Run again and the game-over card work. Nothing of Union is fetched for it, or held beside it. No street things, suitcases or people sheltering; everything in the way lies on the floor inside its lane; always a way past; zombies leap and pass through nothing. It still opens if its models never arrive |
+| `casa-phone` | "Keep that memory flush optimization in mind" | On a phone-sized touch screen at full quality: going in needs at most 230 MB of graphics memory, no moment of the trip more than 275 (it was 300 before the rooms behind were dropped sooner), out at most 265; castle, Union, castle again piles nothing up |
 | `route` | "Provide the option to get into union station", "add the start picker" | Gate appears, right lane goes in, other lanes pass by, rooms come in order, exit is downtown, every start opens where it says |
 | `lap` | "Expand the map to include east end" | All 15 districts, including the Zoo, Scarborough and The Beaches; never 90 m without something happening |
 | `tips` | "stop the note about coyotes and all the other notes after once", "point out the pucks just a couple of times", "the prompts are being repeated again eg Dodge, change lanes" | Reads the screen over 9 runs from each of 3 starts, all ending in being caught, with a reload. Each move (change lanes, jump, slide) is taught once ever in any wording; shoot twice counting the puck note; puck arrow twice; no message twice |
@@ -48,7 +50,7 @@ Look at portrait 390x780 and landscape 800x450. Fail it if any answer is no.
 3. Are creatures free of badges and markers? ("The marker and badge makes the coyotes look unreal")
 4. Can you see a zombie standing behind a scaffold? ("the green top of the scaffolding hides foes behind")
 5. Can you name every obstacle from a glance at a phone-sized picture?
-6. Does each district, and each Union room, look like the photos of the real place?
+6. Does each district, and each room in Union and Casa Loma, look like the photos of the real place?
 7. Do splashes read as water? ("The splashes are too unnatural")
 8. Is the HUD clear of the runner and the next obstacle, with no text overlapping?
 9. Are the people sheltering in Union shown with dignity, and plainly not a target?
@@ -58,7 +60,7 @@ Look at portrait 390x780 and landscape 800x450. Fail it if any answer is no.
 
 1. Cold load on mobile data, private tab: seconds until you can run, and any hitch in the first minute.
 2. Walk into Union on an Android phone with 4 GB of memory or less, in Chrome, with other apps open: no crash, length of the loading screen, then smooth? Run right through and out again: any hitch near the exit?
-3. Frame rate in the Food Court and Chinatown, the two heaviest places.
+3. Frame rate in the Food Court, Chinatown and Casa Loma's Conservatory, the heaviest places. Then into Casa Loma from Midtown after a trip through Union: no crash, and no hitch near either exit?
 4. Sound with the silent switch on: music, puck shot, coyote howl; splash not annoying; streetcars heard only as they go by.
 5. Lane change, double jump and slide: do they feel immediate? Hold a shot with one thumb while steering with it, then with the other: does it ever shoot when you only meant to swipe, or lose the shot?
 6. Lock the phone mid-run and come back: paused, and sound returns?

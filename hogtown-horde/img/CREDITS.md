@@ -154,3 +154,17 @@ The rooms are original geometry, modelled from these photographs on Wikimedia Co
 | [Union Station Bay Concourse, November 15 2025.jpg](https://commons.wikimedia.org/wiki/File:Union_Station_Bay_Concourse%2C_November_15_2025.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
 | [Departure Boards at Union Station Toronto, December 17 2026.jpg](https://commons.wikimedia.org/wiki/File:Departure_Boards_at_Union_Station_Toronto%2C_December_17_2026.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
 | [Bay Street Retail at Union Station, May 23 2026.jpg](https://commons.wikimedia.org/wiki/File:Bay_Street_Retail_at_Union_Station%2C_May_23_2026.jpg) | Dillan Payne | CC BY-SA 4.0 | looked at while modelling; no part of it is in the game |
+
+## Casa Loma
+
+Textures and models in `../models/castle.json`, `castle-floor.jpg`, `castle-oak.jpg`, `castle-herring.jpg` and `castle-herring-nor.jpg`. Everything else in the castle, outside and in, is modelled or drawn in code.
+
+| Source | Author | Licence | Change |
+|---|---|---|---|
+| [Knight armor](https://sketchfab.com/3d-models/knight-armor-2353f53f8bd04a9ab7b036a007daf7fc) | SlagPerch 3D | CC BY 4.0 | joined, fewer triangles, smaller pictures |
+| [Hay bale](https://sketchfab.com/3d-models/hay-bale-e01a6a0f9ed843279adfac2427c99679) | NoodlePoodle | CC BY 4.0 | fewer triangles, smaller pictures |
+| [Medieval wrought-iron chandelier with candles](https://sketchfab.com/3d-models/medieval-wrought-iron-chandelier-with-candles-6a0d13d1f421443eb99a6f50bc413af0) | BolasMasterOMG | CC BY 4.0 | fewer triangles, smaller pictures |
+| Poly Haven models: [ArmChair_01](https://polyhaven.com/a/ArmChair_01), [vintage_grandfather_clock_01](https://polyhaven.com/a/vintage_grandfather_clock_01), [wine_barrel_01](https://polyhaven.com/a/wine_barrel_01), [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01), [potted_plant_01](https://polyhaven.com/a/potted_plant_01) (the pot only), [fancy_picture_frame_01](https://polyhaven.com/a/fancy_picture_frame_01), [marble_bust_01](https://polyhaven.com/a/marble_bust_01) | Poly Haven | CC0 | fewer triangles, smaller pictures |
+| Poly Haven textures: [wood_floor](https://polyhaven.com/a/wood_floor), [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01), [herringbone_brick](https://polyhaven.com/a/herringbone_brick) | Poly Haven | CC0 | 512 pixels |
+
+Photographs on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Casa_Loma) were looked at while modelling; no part of them is in the game. Among them: Casa Loma July 2010 04 (Great Hall) by Michael Barera (CC BY-SA 4.0), CasaLomaB by Rlevse (CC BY-SA 3.0), DSC08987 and DSC09000 by Dennis G. Jarvis (CC BY-SA 2.0), Great Hall of Casa Loma September 27 2025 (02) by Dillan Payne (CC BY-SA 4.0), Main Room with Organ by Richie Diesterheft (CC BY 2.0), 2020-09-08 Casa Loma 004, 058, 155 and 159 by Thomas1313 (CC BY-SA 4.0), and Laslovarga12 (CC BY-SA 3.0).

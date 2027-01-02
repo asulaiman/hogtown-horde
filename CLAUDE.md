@@ -1,6 +1,6 @@
 # Hogtown Horde
 
-A 3D endless runner: outrun a zombie horde through 15 Toronto districts and Union Station. three.js r128, one HTML file, no build step.
+A 3D endless runner: outrun a zombie horde through 15 Toronto districts, Union Station and Casa Loma. three.js r128, one HTML file, no build step.
 Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, served from `master`).
 
 ## Where things are
@@ -30,7 +30,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - The runner stays at z = 0 and the world moves toward +z. Lanes are x = -2.4, 0, 2.4; `SPAWN_Z` is -135. Each district is 500 m (`DLEN`); `DISTRICTS` sets the order and the loop.
 - `spawnRow()` picks what comes next, `add(type, lane, z, opts)` makes it, `build()` makes its mesh. `hw`, `len`, `y0`, `y1` are the hit box; `SOLID`, `LOWS` and `leapable()` decide what foes do about it; `keepApart()` keeps things out of each other.
 - `paceAt()` shapes each district: quiet for 90 m, the usual street, a surge from 330 m. `toonies()` lays the risky token lines. `S.target` is the best score when the run began.
-- `IN` is Union Station: `ROOMS` made of 12 m bays, cached in `IN.kits`. `IN.load()` fetches and builds it behind the loading screen, only when the player goes in. Indoor obstacles are in `low()`, `belongings()` and `LOOKS`.
+- `PLACES` lists the buildings you can run through: `union` (`ROOMS`) and `casa` (`CASTLE`, entered from Midtown), each with its rooms, photos, props file, and where its gate and exit are. `IN` runs the one that is open: rooms are made of 12 m bays, cached in `IN.kits`. `IN.load()` fetches and builds it behind the loading screen, only when the player goes in; `IN.flush()` empties it from memory on the way out, so only one is ever held. Indoor obstacles: `low()`, `belongings()` and `LOOKS`; for the castle `castleLow()` and `castleBig()`. A new building is an entry here, a gate, and a copy of the `casa` and `casa-phone` evals.
 - `LOAD` queues every model and photo. `LOAD_FIRST` is what the first run waits for; the rest follows one file at a time. `loading()` shows the loading screen and runs a generator in 12 ms slices.
 - `?classic` = light built-in models, `?toon` = the cartoon zombies, `?nosound` = silent. `window.__hogtown` exposes the game to tests.
 - Everything must survive a missing model file: keep the built-in fallback.
@@ -52,6 +52,7 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 - There is always a way through every row.
 - Tim Hortons cups are at least `CUP_GAP` (150 m) apart, so never two in view.
 - Union Station has no scaffolding, baggage carts, streetcars, bikes or coyotes. It has wet-floor signs, suitcases, loaded shopping carts, and people sheltering with their belongings.
+- Casa Loma has fallen armour, chairs, rope posts, trunks, barrels, planters, clocks and hay. No streetcars, bikes, coyotes, scaffolding, suitcases or people sheltering.
 - People sheltering are people, not targets: go round them only; pucks do nothing to them; no points for passing close; zombies leave them alone.
 
 **Interface**
@@ -66,9 +67,9 @@ Live: https://asulaiman.github.io/hogtown-horde/hogtown-horde/ (GitHub Pages, se
 
 **Loading**
 - First run: about 8 MB compressed before it can start; the eval's limit is 11. Never add a file to `LOAD_FIRST` unless the first 300 m need it.
-- Never preload Union Station, or any other optional place. Fetch it on the way in, behind a loading screen.
+- Never preload Union Station, Casa Loma, or any other optional place. Fetch it on the way in, behind a loading screen.
 - Nothing may compile in a run: anything new on the street (a kind of foe, vehicle, effect) goes in the warm-up list in `firstLoad()`, and `smooth` must stay green. Never toggle a light's `castShadow` in a run: use `setQuality()`.
-- A phone cannot hold the street and Union Station at once: `IN.park()` and `IN.unpark()` swap their textures in graphics memory, and `union-phone` holds the budget. If the browser drops the graphics, `regain()` rebuilds them and the run carries on.
+- A phone cannot hold the street and a building at once: `IN.park()` and `IN.unpark()` swap their textures in graphics memory, and `union-phone` and `casa-phone` hold the budget. If the browser drops the graphics, `regain()` rebuilds them and the run carries on.
 - No big model may land in the middle of a run unqueued: use the normal loaders, which go through `LOAD`.
 
 ## Assets and licences
