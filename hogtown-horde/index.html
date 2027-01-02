@@ -2895,8 +2895,8 @@ function stableRoom(K, v, first, last, j) { const W = 9, H = 6, A = 10.4; K.box(
   if (first) { K.geo(IM.grS, cWall(21, 12.4, 0.5, [[0, 9.4, 0.001, 3.0]]), 0, 0, BAYL / 2 - 0.62); cRoom(K, W + 1, 12.4, {mat:IM.tcon, trim:IM.ashlar}, 4.7, 3.0); }
   if (last) { K.geo(IM.ashlar, cWall(2 * W, [H, A], 0.4, [[0, 8.6, 0.001, 2.6]]), 0, 0, -6.1).sign(IM.night2, 8.8, 7, 0, 3.5, -6.15).geo(IM.trimO, inArch(4.5, 0.3, 0.3), 0, 2.6, -5.65); for (const s of [-1, 1]) K.box(IM.mahog, 0.14, 4.4, 3.2, s * 4.5, 2.2, -4.2, {ry:s * 0.25}); K.box(IM.trimO, 5.4, 0.8, 0.1, 0, 7.75, -5.62).sign(cBoard('St Clair Ave W'), 5.2, 0.65, 0, 7.75, -5.55); } }
 const CASTLE = [
-  {name:'Great Hall', bays:7, kits:4, fog:0x4a3620, dens:0.006, sky:0xffdcaa, ground:0x8a6440, amb:0.5, lamp:0xffc88a, li:0.75, lh:9, build:hallRoom},
-  {name:'Peacock Alley', bays:9, kits:4, fog:0x4a2e16, dens:0.008, sky:0xffd090, ground:0x8a5a34, amb:0.46, lamp:0xffbc70, li:0.7, lh:6, build:alleyRoom},
+  {name:'Great Hall', bays:7, kits:4, fog:0x4a3620, dens:0.006, sky:0xffdcaa, ground:0x8a6440, amb:0.6, lamp:0xffc88a, li:0.75, lh:9, build:hallRoom},
+  {name:'Peacock Alley', bays:9, kits:4, fog:0x4a2e16, dens:0.008, sky:0xffd090, ground:0x8a5a34, amb:0.66, lamp:0xffbc70, li:0.7, lh:6, build:alleyRoom},
   {name:'Conservatory', bays:7, kits:6, fog:0x4c5040, dens:0.0075, sky:0xfff4dc, ground:0xa09c84, amb:0.5, lamp:0xffe8c0, li:0.6, lh:8, build:conservRoom},
   {name:'Tunnel', bays:14, kits:12, fog:0x2c1a0e, dens:0.013, sky:0xffc080, ground:0x7a5030, amb:0.34, lamp:0xff9a48, li:1.0, lh:5.6, build:tunnelRoom},
   {name:'Stables', bays:8, kits:6, fog:0x40361f, dens:0.0085, sky:0xffe8c0, ground:0x8a7048, amb:0.5, lamp:0xffc070, li:0.75, lh:6, build:stableRoom},
