@@ -2580,7 +2580,7 @@ const polished = (t, col, rough, k) => { const m = inMat(t, col, rough, {envMapI
     { float cv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), fr = 0.05 + 0.95 * pow(1.0 - cv, 4.0); vec2 ru = vRefl.xy / vRefl.w + (normal.xy - normalize(vNormal).xy) * 0.03; vec3 mir = vec3(0.0);
       for (int i = -2; i <= 2; i++) mir += texture2D(uRefl, ru + vec2(0.0012 * float(i), 0.0045 * float(i))).rgb * 0.2;
       mir *= 1.0 / (1.0 + max(max(mir.r, mir.g), mir.b) * 0.7); reflectedLight.indirectSpecular += mir * fr * uWax * uReflOn; }`); }; return m; };
-let IM = null;
+let IM = null, IM0 = null; // IM0: the ones the entrance on the street is made of, which stay when a building is flushed
 function inMaterials() {
   if (IM) return IM; const cell = 32;
   const herring = fn => g => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const t = ((x - y) % 4 + 4) % 4, id = t < 2 ? hh(((x - t + 8) % 8) * 3.7 + y * 11.3) : hh(x * 5.9 + ((t === 3 ? y : y - 1 + 8) % 8) * 7.1 + 50); fn(g, x * cell, y * cell, id, t); } };
@@ -2591,8 +2591,8 @@ function inMaterials() {
     g => { for (let k = 0; k < 8; k++) { g.fillStyle = '#b0b0b0'; g.fillRect(k * 32, 0, 27, 256); g.fillStyle = '#202020'; g.fillRect(k * 32 + 27, 0, 5, 256); } }, 2.4);
   const subway = inTex(0.8, g => { g.fillStyle = '#5c5c58'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) { g.fillStyle = grey(206 + hh(r * 3 + c * 7) * 28); g.fillRect(c * 64 + (r % 2) * 32 + 1.5, r * 32 + 1.5, 61, 29); } }, g => { g.fillStyle = '#404040'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) { g.fillStyle = '#b0b0b0'; g.fillRect(c * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28); } }, 1.5);
   const std = (c, r, m) => new T.MeshStandardMaterial({color:C(c), roughness:r, metalness:m || 0, envMapIntensity:m ? 1 : 0.4});
-  return IM = {zumbro:inMat(zumbro, 0xffffff, 0.85), trim:std(0xc8b48c, 0.8), slat:inMat(slats, 0xffffff, 0.6), tileW:inMat(subway, 0xffffff, 0.3), white:std(0xd4d6d8, 0.7), black:std(0x14161a, 0.7), grey:std(0x5a5f66, 0.6), steel:std(0x9aa0a8, 0.32, 0.8), brass:std(0xa8803c, 0.35, 0.85), wood:std(0x7a5232, 0.6), green:std(0x1c6b3a, 0.5), yellow:std(0xd8a81c, 0.5), caseR:std(0x8a2620, 0.5), caseB:std(0x1c466c, 0.5), caseG:std(0x32583e, 0.5),
-    warm:emit(0xffdfb0, 3.2), cool:emit(0xf0f6ff, 3.4), soft:emit(0xffc888, 1.5), night:emit(0x3a5f88, 0.9), glass:glass, bronze:std(0x3c2e20, 0.45, 0.7)};
+  IM = {zumbro:inMat(zumbro, 0xffffff, 0.85), trim:std(0xc8b48c, 0.8), slat:inMat(slats, 0xffffff, 0.6), tileW:inMat(subway, 0xffffff, 0.3), white:std(0xd4d6d8, 0.7), black:std(0x14161a, 0.7), grey:std(0x5a5f66, 0.6), steel:std(0x9aa0a8, 0.32, 0.8), brass:std(0xa8803c, 0.35, 0.85), wood:std(0x7a5232, 0.6), green:std(0x1c6b3a, 0.5), yellow:std(0xd8a81c, 0.5), caseR:std(0x8a2620, 0.5), caseB:std(0x1c466c, 0.5), caseG:std(0x32583e, 0.5),
+    warm:emit(0xffdfb0, 3.2), cool:emit(0xf0f6ff, 3.4), soft:emit(0xffc888, 1.5), night:emit(0x3a5f88, 0.9), glass:glass, bronze:std(0x3c2e20, 0.45, 0.7)}; IM0 = Object.keys(IM); return IM;
 }
 const inSigns = {};
 function inSign(key, w, h, draw, k) { return inSigns[key] || (inSigns[key] = new T.MeshBasicMaterial({color:new T.Color(k || 1.25, k || 1.25, k || 1.25), map:COARSE && w * h > 60000 ? canvasTex(w / 2, h / 2, g => { g.scale(0.5, 0.5); draw(g, w, h); }) : canvasTex(w, h, draw)})); } // a phone's screen cannot show the full size
@@ -2781,7 +2781,12 @@ IN.park = () => { if (!COARSE || IN.parked) return; const M = MODELS, st = [outd
 IN.unpark = () => { // from the last room: drop the rooms behind, then hand the street back a picture or two a frame
   if (!IN.parked) return; const kits = f => Object.keys(IN.kits).filter(id => (id[0] === '2' || id[0] === '4') === f).map(id => IN.kits[id]), keep = texOf([player, ...horde, ...kits(true), ...Object.values(MODELS.station || {})]); for (const t of texOf(kits(false))) if (!keep.has(t)) t.dispose();
   IN.ready = false; for (const t of IN.parked) LOAD.tex.add(t); IN.parked = null; };
-IN.home = function* () { IN.unpark(); while (LOAD.tex.size) { const n = LOAD.tex.size; loadUpload(); if (LOAD.tex.size === n) return; yield 0.99; } };
+IN.flush = () => { // gone for good on the way out: rooms, props, signs and photos leave graphics memory and ordinary memory. Going in again builds them afresh, from the browser's own copy of the files
+  const kits = Object.values(IN.kits), props = Object.values(MODELS.station || {}), base = IM0 ? IM0.map(k => IM[k]) : [], keep = texOf([outdoors, player, ...horde, {traverse:f => f({material:base.concat(inSigns.union || [])})}]);
+  for (const t of texOf([...kits, ...props, {traverse:f => f({material:Object.values(IM || {}).concat(Object.values(inSigns))})}])) if (!keep.has(t)) { LOAD.tex.delete(t); t.dispose(); }
+  for (const o of kits.concat(props)) if (o) o.traverse(q => { if (q.geometry) q.geometry.dispose(); });
+  for (const [, m] of IN.live) IN.g.remove(m); IN.live.clear(); IN.kits = {}; delete MODELS.station; for (const k in IM || {}) if (!IM0.includes(k)) delete IM[k]; for (const k in inSigns) if (k !== 'union') delete inSigns[k]; for (const k in inPics) { inPics[k].dispose(); delete inPics[k]; } IN.ready = false; };
+IN.home = function* () { if (IN.on) IN.show(false); IN.flush(); IN.unpark(); while (LOAD.tex.size) { const n = LOAD.tex.size; loadUpload(); if (LOAD.tex.size === n) return; yield 0.99; } };
 IN.load = function* () { // fetches the station's photos and props, builds every bay, then compiles and uploads it all, behind the loading screen
   IN.busy = true; IN.park(); let n = 0; const got = () => n++, t0 = Date.now();
   for (const f of ['union-stone.jpg', 'union-vault.jpg']) if (!inPics[f]) { const t = inPics[f] = texNow.call(new T.TextureLoader(), 'img/' + f, got, undefined, got); t.encoding = T.sRGBEncoding; t.anisotropy = 8; } else got();
@@ -2805,7 +2810,7 @@ function cutTo() { const f = $('fade'); f.style.transition = 'none'; f.style.opa
 function clearRoad() { for (const e of ents) drop(e); ents = []; for (const s of shots) scene.remove(s.m); shots = []; clearSplash(); }
 function fillRoad(z0) { let z = z0; while (z > SPAWN_Z) { S.nextRow = S.dist + 1; spawnRow(z); z -= S.nextRow - S.dist; } S.nextRow = S.dist + SPAWN_Z - z; }
 IN.enter = () => { clearRoad(); IN.prog = 0; IN.show(true); IN.step(0); if (S.mode === 'play') { cutTo(); fillRoad(S.dist < 5 ? -60 : -48); S.lastD = -1; if (!sfx('chime', {vol:0.6, vary:0})) tone(660, 0.18, 'triangle', 0.05, 990); } };
-IN.leave = () => { IN.show(false); clearRoad(); if (COARSE && !IN.ready) { const keep = texOf([outdoors, player, ...horde]); for (const t of texOf([...Object.values(IN.kits), ...Object.values(MODELS.station || {})])) if (!keep.has(t)) t.dispose(); } const at = Math.floor(mapAt() / LOOP) * LOOP + DLEN + 5; S.shift += at - mapAt(); S.gateK = gateLap(); buildings.forEach(skin); inters.forEach(setInter); scroll(0); if (S.mode === 'play') { cutTo(); fillRoad(-48); } };
+IN.leave = () => { IN.show(false); clearRoad(); IN.unpark(); IN.flush(); const at = Math.floor(mapAt() / LOOP) * LOOP + DLEN + 5; S.shift += at - mapAt(); S.gateK = gateLap(); buildings.forEach(skin); inters.forEach(setInter); scroll(0); if (S.mode === 'play') { cutTo(); fillRoad(-48); } };
 const GATE_AT = 250, gateLap = () => Math.floor((mapAt() - GATE_AT - SPAWN_Z) / LOOP), nearGate = z => { const m = mapAt() - z - GATE_AT, r = ((m % LOOP) + LOOP) % LOOP; return r < 12 || r > LOOP - 26; }; // the entrance on Front Street, once a lap, with clear road around it
 const here = () => IN.on ? {name:'Union Station', street:ROOMS[IN.sec].name, enter:'the ' + ROOMS[IN.sec].name} : DISTRICTS[dIndex(mapAt())];
 function buildGate(g) { // a stone and glass entrance pavilion over the right lane, doors open, warm light inside
@@ -2839,7 +2844,7 @@ function reset() {
   ents = []; shots = []; clearSplash(); resetFeel();
   Object.assign(S, {mode:'play', dist:0, speed:11, slow:0.5, gap:70, sinceHit:9, pucks:3, lostT:-9, kills:0, bumps:0, tokens:0, bonus:0, owed:0, shift:0, goIn:false, cool:0, banner:2.8, lastD:-1, dying:0, nextRow:20, target:S.best, beat:false, pace:0, calmL:1, calmK:-1, cupAt:-1e9});
   Object.assign(P, {lane:1, x:0, y:0, vy:0, ground:true, jumps:0, slide:0, slideDur:0, slideHold:false, slideQ:-9, inv:0, swing:0, shotT:0, shotFired:true, chg:-1, phase:0});
-  S.tipFor = S.hint = S.toast = null; S.toastT = -9; IN.told = false; if (IN.on) IN.show(false); S.gateK = gateLap(); if (STARTS[START].inside) IN.enter(); else { buildings.forEach(skin); inters.forEach(setInter); }
+  S.tipFor = S.hint = S.toast = null; S.toastT = -9; IN.told = false; if (IN.on) IN.show(false); S.gateK = gateLap(); if (STARTS[START].inside) IN.enter(); else { if (Object.keys(IN.kits).length) IN.flush(); buildings.forEach(skin); inters.forEach(setInter); }
   $('title').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('pause').textContent = 'Pause';
 }
 const BUMP_PTS = 40; // a cyclist knocked off with a puck

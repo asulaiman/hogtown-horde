@@ -76,5 +76,6 @@
 {"said": "Tim hortons cup supply should become sparser as you progress through", "eval": "cups", "checks": ["fewer cups at 2.5 km than at the start", "at most 45% as many past 5 km", "but they never run out"]},
 {"said": "Plays too easy now (the lead on the horde grew back faster than hits took it)", "eval": "recovery", "checks": ["past 3 km a bite takes 30 s or more", "slower with distance", "never stops"]},
 {"said": "the ttc sounds play regardless of proximity from street cars. Theyre non stop. Contribute to needless noise", "eval": "streetcar-sound", "checks": ["no streetcar sound with the nearest one over 45 m away", "still heard clearly beside one", "the bell rings only for a runner in its lane", "each streetcar is heard for 6 seconds at most", "quiet more than half the time"], "phone": 4},
-{"said": "the tim hortons cups at the beginning are positioned too close together which doesnt make sense", "eval": "cups", "checks": ["cups are never bunched"]}
+{"said": "the tim hortons cups at the beginning are positioned too close together which doesnt make sense", "eval": "cups", "checks": ["cups are never bunched"]},
+{"said": "Union should be flushed from memory after the user exits", "eval": "union-phone", "checks": ["coming out flushes the station", "a second trip leaves nothing more behind", "nothing of it is kept in ordinary memory"]}
 ]
